@@ -26,6 +26,7 @@ import android.view.Window
 import android.view.WindowManager
 import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputMethodSubtype
@@ -46,6 +47,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.core.CapabilityFlag
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.core.FcitxEvent
@@ -65,6 +67,7 @@ import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
 import org.fcitx.fcitx5.android.input.cursor.CursorTracker
+import org.fcitx.fcitx5.android.input.keyboard.AutoLayoutPolicy
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.forceShowSelf
@@ -131,6 +134,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private val composing = CursorRange()
     private var composingText = FormattedText.Empty
 
+    private data class ClearedTextSnapshot(val text: String, val cursorOffset: Int)
+    private var clearedSnapshot: ClearedTextSnapshot? = null
+
     private fun resetComposingState() {
         composing.clear()
         composingText = FormattedText.Empty
@@ -143,6 +149,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private val prefs = AppPrefs.getInstance()
     private val inlineSuggestions by prefs.keyboard.inlineSuggestions
     private val ignoreSystemCursor by prefs.advanced.ignoreSystemCursor
+    private val autoLayoutModePref = prefs.keyboard.autoLayoutMode
+    private val autoLayoutWideThresholdPref = prefs.keyboard.autoLayoutWideThresholdDp
+    private var lastAutoLayoutBucket: AutoLayoutPolicy.ScreenBucket? = null
 
     private val recreateInputViewPrefs: Array<ManagedPreference<*>> = arrayOf(
         prefs.keyboard.expandKeypressArea,
@@ -190,6 +199,44 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         replaceInputViews(it)
     }
 
+    @Keep
+    private val autoLayoutPrefListener = ManagedPreference.OnChangeListener<Any> { _, _ ->
+        lastAutoLayoutBucket = null
+        evaluateAutoLayout(resources.configuration, force = true)
+    }
+
+    private fun evaluateAutoLayout(config: Configuration, force: Boolean = false) {
+        val bucket = AutoLayoutPolicy.bucketFor(
+            mode = autoLayoutModePref.getValue(),
+            screenWidthDp = config.screenWidthDp,
+            orientation = config.orientation,
+            wideThresholdDp = autoLayoutWideThresholdPref.getValue()
+        )
+        if (bucket == null) {
+            lastAutoLayoutBucket = null
+            return
+        }
+        if (!force && bucket == lastAutoLayoutBucket) return
+        lastAutoLayoutBucket = bucket
+        val targetIme = AutoLayoutPolicy.targetImeFor(bucket)
+        postFcitxJob {
+            val current = currentIme().uniqueName
+            if (!AutoLayoutPolicy.isManagedPinyinIme(current) || current == targetIme) {
+                return@postFcitxJob
+            }
+            val enabled = enabledIme().map { it.uniqueName }
+            if (targetIme !in enabled) {
+                val available = availableIme().any { it.uniqueName == targetIme }
+                if (!available) return@postFcitxJob
+                setEnabledIme((enabled + targetIme).toTypedArray())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    SubtypeManager.syncWith(enabledIme())
+                }
+            }
+            activateIme(targetIme)
+        }
+    }
+
     /**
      * Post a fcitx operation to [jobs] to be executed
      *
@@ -220,6 +267,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             it.registerOnChangeListener(recreateInputViewListener)
         }
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
+        autoLayoutModePref.registerOnChangeListener(autoLayoutPrefListener)
+        autoLayoutWideThresholdPref.registerOnChangeListener(autoLayoutPrefListener)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             postFcitxJob {
@@ -425,6 +474,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     fun commitText(text: String, cursor: Int = -1) {
         val ic = currentInputConnection ?: return
+        if (clearedSnapshot != null) {
+            clearedSnapshot = null
+            inputView?.dismissClearUndoBanner()
+        }
         // when composing text equals commit content, finish composing text as-is
         if (composing.isNotEmpty() && composingText.toString() == text) {
             val c = if (cursor == -1) text.length else cursor
@@ -495,6 +548,63 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         currentInputConnection?.commitText("", 1)
     }
 
+    fun clearCurrentInputField(): Boolean {
+        postFcitxJob { reset() }
+        val ic = currentInputConnection ?: return false
+        val isSensitive = capabilityFlags.has(CapabilityFlag.Password) ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                currentInputEditorInfo.imeOptions.hasFlag(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
+        ic.finishComposingText()
+        resetComposingState()
+
+        val before = ic.getTextBeforeCursor(10000, 0)?.toString().orEmpty()
+        val selected = ic.getSelectedText(0)?.toString().orEmpty()
+        val after = ic.getTextAfterCursor(10000, 0)?.toString().orEmpty()
+        val combined = before + selected + after
+
+        if (combined.isNotEmpty()) {
+            clearedSnapshot = if (isSensitive) null else ClearedTextSnapshot(combined, before.length)
+            ic.withBatchEdit {
+                if (selected.isNotEmpty()) {
+                    commitText("", 1)
+                }
+                if (before.isNotEmpty() || after.isNotEmpty()) {
+                    deleteSurroundingText(before.length, after.length)
+                }
+            }
+            selection.predict(0)
+            if (!isSensitive) {
+                inputView?.showClearUndoBanner()
+            }
+            return true
+        }
+
+        val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)?.text?.toString().orEmpty()
+        if (extracted.isNotEmpty()) {
+            clearedSnapshot = if (isSensitive) null else ClearedTextSnapshot(extracted, extracted.length)
+            ic.performContextMenuAction(android.R.id.selectAll)
+            ic.commitText("", 1)
+            selection.predict(0)
+            if (!isSensitive) {
+                inputView?.showClearUndoBanner()
+            }
+            return true
+        }
+        return false
+    }
+
+    fun undoClearInputField(): Boolean {
+        val snapshot = clearedSnapshot ?: return false
+        clearedSnapshot = null
+        val targetCursor = snapshot.cursorOffset.coerceIn(0, snapshot.text.length)
+        commitText(snapshot.text, targetCursor)
+        return true
+    }
+
+    fun discardClearUndoSnapshot() {
+        clearedSnapshot = null
+    }
+
     fun sendCombinationKeyEvents(
         keyEventCode: Int,
         alt: Boolean = false,
@@ -562,6 +672,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
         org.fcitx.fcitx5.android.utils.UiLanguage.refresh(this)
         lastKnownConfig = newConfig
+        evaluateAutoLayout(newConfig)
     }
 
     override fun onWindowShown() {
@@ -738,6 +849,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         // right cursor position, try to workaround this would simply introduce more bugs.
         selection.resetTo(attribute.initialSelStart, attribute.initialSelEnd)
         resetComposingState()
+        clearedSnapshot = null
         val flags = CapabilityFlags.fromEditorInfo(attribute)
         capabilityFlags = flags
         // EditorInfo may change between onStartInput and onStartInputView
@@ -764,6 +876,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         Timber.d("onStartInputView: restarting=$restarting")
+        evaluateAutoLayout(resources.configuration)
         postFcitxJob {
             focus(true)
         }
@@ -1095,6 +1208,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             it.unregisterOnChangeListener(recreateInputViewListener)
         }
         prefs.candidates.unregisterOnChangeListener(recreateCandidatesViewListener)
+        autoLayoutModePref.unregisterOnChangeListener(autoLayoutPrefListener)
+        autoLayoutWideThresholdPref.unregisterOnChangeListener(autoLayoutPrefListener)
         ThemeManager.removeOnChangedListener(onThemeChangeListener)
         super.onDestroy()
         // Fcitx might be used in super.onDestroy()

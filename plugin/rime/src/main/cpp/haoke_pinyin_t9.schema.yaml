@@ -2,7 +2,7 @@
 schema:
   schema_id: haoke_pinyin_t9
   name: 9-key Pinyin
-  version: '1.0'
+  version: '2.0'
 
 switches:
   - name: zh_hans
@@ -15,16 +15,84 @@ engine:
   filters: [simplifier, uniquifier]
 
 speller:
-  alphabet: '23456789'
+  alphabet: 'abcdefghijklmnopqrstuvwxyz23456789'
   delimiter: "'"
   algebra:
-    - xlit/abcdefghijklmnopqrstuvwxyz/22233344455566677778889999/
+    # Keep common spelling corrections for locked Latin syllables and T9 digits.
+    - derive/^([nl])ve$/$1ue/
+    - derive/^([jqxy])u/$1v/
+    # Enable initial abbreviations (single initial and zh/ch/sh) so partial or
+    # initial-only T9 input (e.g. people names) still yields candidates.
+    - abbrev/^([a-z]).+$/$1/
+    - abbrev/^([zcs]h).+$/$1/
+    # Duplicate every Latin spelling with a temporary '0' cursor while preserving
+    # the original Latin spelling for exact syllable locking from the T9 sidebar.
+    - derive/^([a-z]+)$/0$1/
+    # Shift the cursor across up to 6 letters (longest syllable in luna_pinyin is 6).
+    - xform/0[abc]/20/
+    - xform/0[def]/30/
+    - xform/0[ghi]/40/
+    - xform/0[jkl]/50/
+    - xform/0[mno]/60/
+    - xform/0[pqrs]/70/
+    - xform/0[tuv]/80/
+    - xform/0[wxyz]/90/
+    - xform/0[abc]/20/
+    - xform/0[def]/30/
+    - xform/0[ghi]/40/
+    - xform/0[jkl]/50/
+    - xform/0[mno]/60/
+    - xform/0[pqrs]/70/
+    - xform/0[tuv]/80/
+    - xform/0[wxyz]/90/
+    - xform/0[abc]/20/
+    - xform/0[def]/30/
+    - xform/0[ghi]/40/
+    - xform/0[jkl]/50/
+    - xform/0[mno]/60/
+    - xform/0[pqrs]/70/
+    - xform/0[tuv]/80/
+    - xform/0[wxyz]/90/
+    - xform/0[abc]/20/
+    - xform/0[def]/30/
+    - xform/0[ghi]/40/
+    - xform/0[jkl]/50/
+    - xform/0[mno]/60/
+    - xform/0[pqrs]/70/
+    - xform/0[tuv]/80/
+    - xform/0[wxyz]/90/
+    - xform/0[abc]/20/
+    - xform/0[def]/30/
+    - xform/0[ghi]/40/
+    - xform/0[jkl]/50/
+    - xform/0[mno]/60/
+    - xform/0[pqrs]/70/
+    - xform/0[tuv]/80/
+    - xform/0[wxyz]/90/
+    - xform/0[abc]/20/
+    - xform/0[def]/30/
+    - xform/0[ghi]/40/
+    - xform/0[jkl]/50/
+    - xform/0[mno]/60/
+    - xform/0[pqrs]/70/
+    - xform/0[tuv]/80/
+    - xform/0[wxyz]/90/
+    - xform/0$//
 
 translator:
   dictionary: luna_pinyin
-  prism: haoke_pinyin_t9
+  prism: haoke_pinyin_t9_v2
   user_dict: haoke_pinyin_t9
+  enable_completion: true
+  enable_sentence: true
+  enable_user_dict: true
+  enable_encoder: true
+  encode_commit_history: true
+  max_phrase_length: 6
   spelling_hints: 1
+  preedit_format:
+    - xform/([nl])v/$1ü/
+    - xform/([nl])ue/$1üe/
   comment_format:
     - xform/([nl])v/$1ü/
 
@@ -37,10 +105,16 @@ punctuator:
   half_shape:
     ',': { commit: '，' }
     '.': { commit: '。' }
+    '?': { commit: '？' }
+    '!': { commit: '！' }
+    ':': { commit: '：' }
+    ';': { commit: '；' }
+    '\': { commit: '、' }
 
 key_binder:
   bindings:
     - { when: has_menu, accept: Return, send: space }
+    - { when: composing, accept: Escape, send: Escape }
 
 menu:
   page_size: 8

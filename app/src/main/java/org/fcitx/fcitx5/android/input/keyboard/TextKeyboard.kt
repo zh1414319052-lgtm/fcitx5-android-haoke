@@ -24,19 +24,42 @@ import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import splitties.views.imageResource
 
 @SuppressLint("ViewConstructor")
-class TextKeyboard(
+class TextKeyboard private constructor(
     context: Context,
     theme: Theme,
-    val languageLayout: LanguageLayout = LanguageLayout.Latin
-) : BaseKeyboard(context, theme, layoutFor(languageLayout)) {
+    val languageLayout: LanguageLayout,
+    private val nineKeySidebar: NineKeySidebarView?
+) : BaseKeyboard(
+    context,
+    theme,
+    layoutFor(context, languageLayout),
+    leftSidebar = nineKeySidebar,
+    leftSidebarWidthPercent = if (nineKeySidebar != null) NINE_KEY_SIDEBAR_WIDTH else 0f,
+    leftSidebarRowCount = if (nineKeySidebar != null) 3 else 0
+) {
+
+    constructor(
+        context: Context,
+        theme: Theme,
+        languageLayout: LanguageLayout = LanguageLayout.Latin
+    ) : this(
+        context,
+        theme,
+        languageLayout,
+        if (languageLayout == LanguageLayout.NineKeyPinyin) NineKeySidebarView(context, theme) else null
+    )
 
     enum class CapsState { None, Once, Lock }
 
     companion object {
         const val Name = "Text"
+        private const val NINE_KEY_SIDEBAR_WIDTH = 0.16f
+        private const val NINE_KEY_BODY_WIDTH = 1f - NINE_KEY_SIDEBAR_WIDTH
+        private const val NINE_KEY_COL_WIDTH = 0.22f / NINE_KEY_BODY_WIDTH
+        private const val NINE_KEY_ACTION_WIDTH = 0.18f / NINE_KEY_BODY_WIDTH
 
-        private fun layoutFor(profile: LanguageLayout): List<List<KeyDef>> {
-            if (profile == LanguageLayout.NineKeyPinyin) return NineKeyLayout
+        private fun layoutFor(context: Context, profile: LanguageLayout): List<List<KeyDef>> {
+            if (profile == LanguageLayout.NineKeyPinyin) return nineKeyLayout(context)
             if (!profile.isScript || profile.rows.size == 3) return Layout
             val rows = profile.rows.map { row ->
                 row.map { c ->
@@ -50,30 +73,98 @@ class TextKeyboard(
                 LanguageKey(), SpaceKey(), BackspaceKey(), ReturnKey()))
         }
 
-        private fun nineKey(digit: Char, letters: String): KeyDef {
-            val label = "$digit $letters"
+        private fun nineKey(digit: Char, letters: String, previewLabel: String = letters): KeyDef {
             return KeyDef(
-                KeyDef.Appearance.Text(label, 20f, Typeface.BOLD, percentWidth = 0.25f),
+                KeyDef.Appearance.NineKey(
+                    digitText = digit.toString(),
+                    lettersText = letters,
+                    percentWidth = NINE_KEY_COL_WIDTH
+                ),
                 setOf(
                     KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(
                         if (digit == '1') "'" else digit.toString()
                     )),
                     KeyDef.Behavior.LongPress(KeyAction.CommitAction(digit.toString()))
                 ),
-                arrayOf(KeyDef.Popup.Preview(label))
+                arrayOf(KeyDef.Popup.Preview(previewLabel))
             )
         }
 
-        private val NineKeyLayout = listOf(
-            listOf(nineKey('1', "’"), nineKey('2', "ABC"), nineKey('3', "DEF"), BackspaceKey(0.25f)),
-            listOf(nineKey('4', "GHI"), nineKey('5', "JKL"), nineKey('6', "MNO"),
-                CommaKey(0.25f, KeyDef.Appearance.Variant.Alternative)),
-            listOf(nineKey('7', "PQRS"), nineKey('8', "TUV"), nineKey('9', "WXYZ"),
-                SymbolKey(".", 0.25f, KeyDef.Appearance.Variant.Alternative)),
-            listOf(LayoutSwitchKey("?123", NumberKeyboard.Name),
-                LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name),
-                LanguageKey(), SpaceKey(), ReturnKey())
-        )
+        private fun nineKeyLayout(context: Context): List<List<KeyDef>> {
+            val splitLabel = context.getString(R.string.nine_key_split)
+            val clearLabel = context.getString(R.string.nine_key_clear)
+            val phraseLabel = context.getString(R.string.nine_key_phrase)
+            val clearOrResetKey = KeyDef(
+                KeyDef.Appearance.Text(
+                    displayText = clearLabel,
+                    textSize = 15f,
+                    textStyle = Typeface.BOLD,
+                    percentWidth = NINE_KEY_ACTION_WIDTH,
+                    variant = KeyDef.Appearance.Variant.Alternative,
+                    viewId = R.id.button_nine_key_clear
+                ),
+                setOf(KeyDef.Behavior.Press(KeyAction.ClearInputFieldAction))
+            )
+            val phraseKey = KeyDef(
+                KeyDef.Appearance.Text(
+                    displayText = phraseLabel,
+                    textSize = 15f,
+                    textStyle = Typeface.BOLD,
+                    percentWidth = NINE_KEY_ACTION_WIDTH,
+                    variant = KeyDef.Appearance.Variant.Alternative,
+                    viewId = R.id.button_nine_key_phrase
+                ),
+                setOf(KeyDef.Behavior.Press(KeyAction.OpenQuickPhrasePanelAction)),
+                arrayOf(
+                    KeyDef.Popup.Menu(
+                        arrayOf(
+                            KeyDef.Popup.Menu.Item(
+                                "QuickPhrase",
+                                R.drawable.ic_baseline_format_quote_24,
+                                KeyAction.QuickPhraseAction
+                            ),
+                            KeyDef.Popup.Menu.Item(
+                                "Emoji",
+                                R.drawable.ic_baseline_tag_faces_24,
+                                KeyAction.PickerSwitchAction()
+                            ),
+                            KeyDef.Popup.Menu.Item(
+                                "Unicode",
+                                R.drawable.ic_logo_unicode,
+                                KeyAction.UnicodeAction
+                            )
+                        )
+                    )
+                )
+            )
+            return listOf(
+                listOf(
+                    nineKey('1', splitLabel, "'"),
+                    nineKey('2', "ABC"),
+                    nineKey('3', "DEF"),
+                    BackspaceKey(NINE_KEY_ACTION_WIDTH)
+                ),
+                listOf(
+                    nineKey('4', "GHI"),
+                    nineKey('5', "JKL"),
+                    nineKey('6', "MNO"),
+                    clearOrResetKey
+                ),
+                listOf(
+                    nineKey('7', "PQRS"),
+                    nineKey('8', "TUV"),
+                    nineKey('9', "WXYZ"),
+                    phraseKey
+                ),
+                listOf(
+                    LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, percentWidth = 0.16f),
+                    LayoutSwitchKey("?123", NumberKeyboard.Name, percentWidth = 0.16f),
+                    LanguageKey(),
+                    SpaceKey(),
+                    ReturnKey(0.18f)
+                )
+            )
+        }
 
         val Layout: List<List<KeyDef>> = listOf(
             listOf(
@@ -127,6 +218,8 @@ class TextKeyboard(
     val lang: ImageKeyView by lazy { findViewById(R.id.button_lang) }
     val space: TextKeyView by lazy { findViewById(R.id.button_space) }
     val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
+    private val nineKeyClearButton: TextKeyView? by lazy { findViewById(R.id.button_nine_key_clear) }
+    private var nineKeyHasComposing = false
 
     private val showLangSwitchKey = AppPrefs.getInstance().keyboard.showLangSwitchKey
 
@@ -140,6 +233,28 @@ class TextKeyboard(
     init {
         updateLangSwitchKey(showLangSwitchKey.getValue())
         showLangSwitchKey.registerOnChangeListener(showLangSwitchKeyListener)
+        nineKeySidebar?.apply {
+            onPunctuationClick = { symbol -> onAction(KeyAction.CommitAction(symbol)) }
+            onSyllableSelect = { syllable -> onAction(KeyAction.NineKeyLockSyllableAction(syllable)) }
+            onUnlockLastSyllable = { onAction(KeyAction.NineKeyUnlockSyllableAction) }
+        }
+    }
+
+    fun updateNineKeyState(preeditText: String) {
+        if (languageLayout != LanguageLayout.NineKeyPinyin) return
+        val state = T9PinyinCatalog.parseNineKeyPreedit(preeditText)
+        nineKeySidebar?.renderState(state)
+        if (nineKeyHasComposing != state.hasComposing) {
+            nineKeyHasComposing = state.hasComposing
+            nineKeyClearButton?.let { btn ->
+                val label = context.getString(
+                    if (state.hasComposing) R.string.nine_key_reset else R.string.nine_key_clear
+                )
+                btn.mainText.text = label
+                btn.contentDescription = label
+                ScriptTypeface.apply(btn.mainText, label)
+            }
+        }
     }
 
     private val textKeys: List<TextKeyView> by lazy {
@@ -202,6 +317,11 @@ class TextKeyboard(
                 }
             }
             is KeyAction.CapsAction -> switchCapsState(action.lock)
+            is KeyAction.ClearInputFieldAction -> {
+                if (languageLayout == LanguageLayout.NineKeyPinyin && nineKeyHasComposing) {
+                    transformed = KeyAction.ClearComposingAction
+                }
+            }
             else -> {}
         }
         super.onAction(transformed, source)
@@ -213,6 +333,7 @@ class TextKeyboard(
         updateAlphabetKeys()
         if (languageLayout == LanguageLayout.NineKeyPinyin) {
             textKeys.forEach { ScriptTypeface.apply(it.mainText, it.mainText.text) }
+            updateNineKeyState("")
         }
     }
 
@@ -318,13 +439,19 @@ class TextKeyboard(
 
     private fun updatePunctuationKeys() {
         textKeys.forEach {
+            if (it is NineKeyView ||
+                it.id == R.id.button_nine_key_clear ||
+                it.id == R.id.button_nine_key_phrase
+            ) {
+                return@forEach
+            }
             if (it is AltTextKeyView) {
                 it.def as KeyDef.Appearance.AltText
                 it.altText.text = transformPunctuation(it.def.altText)
             } else {
                 it.def as KeyDef.Appearance.Text
                 it.mainText.text = it.def.displayText.let { str ->
-                    if (str[0].run { isLetter() || isWhitespace() }) return@forEach
+                    if (str.isEmpty() || str[0].run { isLetter() || isWhitespace() }) return@forEach
                     transformPunctuation(str)
                 }
             }

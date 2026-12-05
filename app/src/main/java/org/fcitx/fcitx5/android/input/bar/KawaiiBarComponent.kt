@@ -63,6 +63,7 @@ import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
 import org.fcitx.fcitx5.android.input.popup.PopupComponent
+import org.fcitx.fcitx5.android.input.quickphrase.QuickPhraseWindow
 import org.fcitx.fcitx5.android.input.status.StatusAreaWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
@@ -107,8 +108,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private val preferredVoiceInput by prefs.keyboard.preferredVoiceInput
 
     private var clipboardTimeoutJob: Job? = null
+    private var undoClearTimeoutJob: Job? = null
 
     private var isClipboardFresh: Boolean = false
+    private var isUndoClearFresh: Boolean = false
     private var isInlineSuggestionPresent: Boolean = false
     private var isCapabilityFlagsPassword: Boolean = false
     private var isKeyboardLayoutNumber: Boolean = false
@@ -176,6 +179,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private fun evalIdleUiState(fromUser: Boolean = false) {
         val newState = when {
             numberRowState == NumberRowState.ForceShow -> IdleUi.State.NumberRow
+            isUndoClearFresh -> IdleUi.State.UndoClear
             isClipboardFresh -> IdleUi.State.Clipboard
             isInlineSuggestionPresent -> IdleUi.State.InlineSuggestion
             isCapabilityFlagsPassword && !isKeyboardLayoutNumber && numberRowState != NumberRowState.ForceHide -> IdleUi.State.NumberRow
@@ -303,9 +307,19 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 clipboardButton.setOnClickListener {
                     windowManager.attachWindow(ClipboardWindow())
                 }
+                quickPhraseButton.setOnClickListener {
+                    windowManager.attachWindow(QuickPhraseWindow())
+                }
+                clearInputButton.setOnClickListener {
+                    service.clearCurrentInputField()
+                }
                 moreButton.setOnClickListener {
                     windowManager.attachWindow(StatusAreaWindow())
                 }
+            }
+            undoClearUi.undoButton.setOnClickListener {
+                dismissUndoClearBanner(discardSnapshot = false)
+                service.undoClearInputField()
             }
             clipboardUi.suggestionView.apply {
                 setOnClickListener {
@@ -431,7 +445,33 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         clipboardItemTimeout.registerOnChangeListener(onClipboardTimeoutUpdateListener)
     }
 
+    fun showUndoClearBanner() {
+        undoClearTimeoutJob?.cancel()
+        isUndoClearFresh = true
+        evalIdleUiState(fromUser = true)
+        undoClearTimeoutJob = service.lifecycleScope.launch {
+            delay(10_000L)
+            isUndoClearFresh = false
+            undoClearTimeoutJob = null
+            service.discardClearUndoSnapshot()
+            evalIdleUiState()
+        }
+    }
+
+    fun dismissUndoClearBanner(discardSnapshot: Boolean = true) {
+        undoClearTimeoutJob?.cancel()
+        undoClearTimeoutJob = null
+        if (discardSnapshot) {
+            service.discardClearUndoSnapshot()
+        }
+        if (isUndoClearFresh) {
+            isUndoClearFresh = false
+            evalIdleUiState()
+        }
+    }
+
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
+        dismissUndoClearBanner(discardSnapshot = false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             idleUi.privateMode(info.imeOptions.hasFlag(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
         }
@@ -452,6 +492,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
+        if (!empty && isUndoClearFresh) {
+            dismissUndoClearBanner(discardSnapshot = true)
+        }
         barStateMachine.push(PreeditUpdated, PreeditEmpty to empty)
     }
 

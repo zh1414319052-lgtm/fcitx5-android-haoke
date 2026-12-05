@@ -18,6 +18,8 @@ import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.Action
+import org.fcitx.fcitx5.android.core.FcitxEvent
+import org.fcitx.fcitx5.android.core.FormattedText
 import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
@@ -84,6 +86,15 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private var displayedTextIme = ""
     private var punctuationMapping: Map<String, String> = emptyMap()
     private var lastSymbolType: String by AppPrefs.getInstance().internal.lastSymbolLayout
+    private var temporaryLatinForAuxInput = false
+    private var seenNonEmptyAuxInTempLatin = false
+    private var lastInputPanelPreedit = ""
+    private var lastClientPreedit = ""
+
+    private fun syncNineKeySidebar() {
+        val effective = lastInputPanelPreedit.ifEmpty { lastClientPreedit }
+        (keyboards[TextKeyboard.Name] as? TextKeyboard)?.updateNineKeyState(effective)
+    }
 
     private val currentKeyboard: BaseKeyboard? get() = keyboards[currentKeyboardName]
 
@@ -97,9 +108,27 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             // A script layout may still be resolving. Never send its old keys to the new engine.
             return@KeyActionListener
         } else {
+            if (it == KeyAction.QuickPhraseAction || it == KeyAction.UnicodeAction) {
+                enterTemporaryLatinIfNineKey()
+            }
             val expectedIme = displayedTextIme.takeIf { currentKeyboardName == TextKeyboard.Name }
             commonKeyActionListener.onKeyAction(it, expectedIme)
         }
+    }
+
+    fun enterTemporaryLatinIfNineKey() {
+        val ime = fcitx.runImmediately { inputMethodEntryCached }
+        if (ime.uniqueName != LanguageLayout.NineKeyPinyin.id) return
+        temporaryLatinForAuxInput = true
+        seenNonEmptyAuxInTempLatin = false
+        replaceTextLayout(ime, LanguageLayout.Latin)
+    }
+
+    private fun exitTemporaryLatinIfNeeded() {
+        if (!temporaryLatinForAuxInput) return
+        temporaryLatinForAuxInput = false
+        seenNonEmptyAuxInTempLatin = false
+        refreshLanguageLayout()
     }
 
     private val popupActionListener: PopupActionListener by lazy {
@@ -158,6 +187,10 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
+        exitTemporaryLatinIfNeeded()
+        lastInputPanelPreedit = ""
+        lastClientPreedit = ""
+        syncNineKeySidebar()
         val targetLayout = when (info.inputType and InputType.TYPE_MASK_CLASS) {
             InputType.TYPE_CLASS_NUMBER -> NumberKeyboard.Name
             InputType.TYPE_CLASS_PHONE -> NumberKeyboard.Name
@@ -167,8 +200,42 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     override fun onImeUpdate(ime: InputMethodEntry) {
+        if (ime.uniqueName != LanguageLayout.NineKeyPinyin.id) {
+            temporaryLatinForAuxInput = false
+            seenNonEmptyAuxInTempLatin = false
+        }
         currentKeyboard?.onInputMethodUpdate(ime)
         refreshLanguageLayout()
+    }
+
+    override fun onClientPreeditUpdate(data: FormattedText) {
+        lastClientPreedit = data.toString()
+        if (temporaryLatinForAuxInput && lastClientPreedit.isNotEmpty()) {
+            seenNonEmptyAuxInTempLatin = true
+        }
+        syncNineKeySidebar()
+    }
+
+    override fun onInputPanelUpdate(data: FcitxEvent.InputPanelEvent.Data) {
+        lastInputPanelPreedit = data.preedit.toString()
+        val hasAux = data.auxUp.isNotEmpty() || data.auxDown.isNotEmpty() ||
+            lastInputPanelPreedit.isNotEmpty() || lastClientPreedit.isNotEmpty()
+        if (temporaryLatinForAuxInput) {
+            if (hasAux) {
+                seenNonEmptyAuxInTempLatin = true
+            } else if (seenNonEmptyAuxInTempLatin) {
+                exitTemporaryLatinIfNeeded()
+            }
+        }
+        syncNineKeySidebar()
+    }
+
+    override fun onPreeditEmptyStateUpdate(empty: Boolean) {
+        if (empty) {
+            lastInputPanelPreedit = ""
+            lastClientPreedit = ""
+            syncNineKeySidebar()
+        }
     }
 
     // Typing-method and layout settings can change without changing the engine name.
@@ -191,6 +258,10 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         val generation = ++languageLayoutGeneration
         languageLayoutJob?.cancel()
         val ime = fcitx.runImmediately { inputMethodEntryCached }
+        if (temporaryLatinForAuxInput && ime.uniqueName == LanguageLayout.NineKeyPinyin.id) {
+            replaceTextLayout(ime, LanguageLayout.Latin)
+            return
+        }
         LanguageLayoutResolver.layoutWithoutConfig(ime)?.let {
             replaceTextLayout(ime, it)
             return
@@ -233,9 +304,13 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
         notifyBarLayoutChanged()
         refreshLanguageLayout()
+        lastInputPanelPreedit = fcitx.runImmediately { inputPanelCached.preedit.toString() }
+        lastClientPreedit = fcitx.runImmediately { clientPreeditCached.toString() }
+        syncNineKeySidebar()
     }
 
     override fun onDetached() {
+        exitTemporaryLatinIfNeeded()
         currentKeyboard?.let {
             it.onDetach()
             it.keyActionListener = null

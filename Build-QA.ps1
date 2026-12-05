@@ -3,7 +3,10 @@ param(
     [string]$SdkDirectory = 'C:\Users\Administrator\AppData\Local\Android\Sdk',
     [string]$JavaDirectory = 'C:\Program Files\Android\Android Studio\jbr',
     [string]$HostTools = 'D:\haoke-build\fcitx5-toolchain\ucrt64',
-    [string]$Version = '0.1.3-haoke-qa.7'
+    [string]$Version = '0.1.3-haoke-qa.8',
+    [string]$NdkVersion = '29.0.14206865',
+    [int]$MaxNativeJobs = 0,
+    [switch]$SkipTests
 )
 $ErrorActionPreference = 'Stop'
 if ($BuildDirectory -match '[^\x00-\x7F]') { throw 'Use an ASCII build directory: Windows AIDL does not support this project in a Chinese path.' }
@@ -11,15 +14,19 @@ foreach ($required in @("$JavaDirectory\bin\java.exe", "$SdkDirectory\cmake\3.22
     if (!(Test-Path -LiteralPath $required)) { throw "Missing build dependency: $required" }
 }
 # No deletion or mirroring: the Chinese delivery directory remains authoritative.
-& robocopy $PSScriptRoot $BuildDirectory /E /XD build .gradle .cxx .kotlin /NFL /NDL /NJH /NJS /NP
+& robocopy $PSScriptRoot $BuildDirectory /E /XD build .gradle .cxx .kotlin "$PSScriptRoot\third-party" /NFL /NDL /NJH /NJS /NP
 if ($LASTEXITCODE -ge 8) { throw "Source copy failed: $LASTEXITCODE" }
 $env:JAVA_HOME = $JavaDirectory
 $env:ANDROID_HOME = $SdkDirectory
 $env:ECM_DIR = "$HostTools/share/ECM/cmake"
+if (Test-Path -LiteralPath "$HostTools\share\gettext") { $env:GETTEXTDATADIR = "$HostTools\share\gettext" }
 $env:PATH = "$JavaDirectory\bin;$HostTools\bin;$env:PATH"
 Push-Location $BuildDirectory
 try {
-    & .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug '-PbuildABI=armeabi-v7a,arm64-v8a,x86,x86_64' '-PbuildUniversalApk=true' '-PcmakeVersion=3.22.1' '-PbuildTools=36.0.0' "-PbuildVersionName=$Version" --console=plain
+    $tasks = if ($SkipTests) { @(':app:assembleDebug') } else { @(':app:testDebugUnitTest', ':app:assembleDebug', ':app:assembleDebugAndroidTest', ':app:lintDebug') }
+    $extraArgs = @('-PbuildABI=armeabi-v7a,arm64-v8a,x86,x86_64', '-PbuildUniversalApk=true', '-PcmakeVersion=3.22.1', "-PndkVersion=$NdkVersion", '-PbuildTools=36.0.0', "-PbuildVersionName=$Version", '--console=plain')
+    if ($MaxNativeJobs -gt 0) { $extraArgs += "-PmaxNativeJobs=$MaxNativeJobs" }
+    & .\gradlew.bat @tasks @extraArgs
     if ($LASTEXITCODE -ne 0) { throw "QA build/check failed: $LASTEXITCODE" }
     $universalApk = Join-Path $BuildDirectory "app\build\outputs\apk\debug\org.fcitx.fcitx5.android-$Version-universal-debug.apk"
     if (!(Test-Path -LiteralPath $universalApk)) { throw "Universal QA APK missing: $universalApk" }

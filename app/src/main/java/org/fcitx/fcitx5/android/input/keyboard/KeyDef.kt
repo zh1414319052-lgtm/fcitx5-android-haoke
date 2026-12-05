@@ -88,6 +88,16 @@ open class KeyDef(
             margin: Boolean = true,
             viewId: Int = -1
         ) : Text(displayText, textSize, textStyle, percentWidth, variant, border, margin, viewId)
+
+        class NineKey(
+            val digitText: String,
+            val lettersText: String,
+            percentWidth: Float = 0.22f,
+            variant: Variant = Variant.Normal,
+            border: Border = Border.Default,
+            margin: Boolean = true,
+            viewId: Int = -1
+        ) : Text(lettersText, 16f, Typeface.BOLD, percentWidth, variant, border, margin, viewId)
     }
 
     sealed class Behavior {

@@ -39,6 +39,7 @@ import splitties.views.dsl.constraintlayout.rightOfParent
 import splitties.views.dsl.constraintlayout.rightToLeftOf
 import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.add
+import splitties.views.existingOrNewId
 import timber.log.Timber
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -46,7 +47,10 @@ import kotlin.math.roundToInt
 abstract class BaseKeyboard(
     context: Context,
     protected val theme: Theme,
-    private val keyLayout: List<List<KeyDef>>
+    private val keyLayout: List<List<KeyDef>>,
+    private val leftSidebar: View? = null,
+    private val leftSidebarWidthPercent: Float = 0f,
+    private val leftSidebarRowCount: Int = 0
 ) : ConstraintLayout(context) {
 
     var keyActionListener: KeyActionListener? = null
@@ -132,13 +136,29 @@ abstract class BaseKeyboard(
                 }
             }
         }
+        val sidebar = leftSidebar
+        val hasSidebar = sidebar != null && leftSidebarWidthPercent > 0f && leftSidebarRowCount > 0
         keyRows.forEachIndexed { index, row ->
             add(row, lParams {
                 if (index == 0) topOfParent()
                 else below(keyRows[index - 1])
                 if (index == keyRows.size - 1) bottomOfParent()
                 else above(keyRows[index + 1])
-                centerHorizontally()
+                if (hasSidebar && index < leftSidebarRowCount) {
+                    leftToRightOf(sidebar!!)
+                    rightOfParent()
+                } else {
+                    centerHorizontally()
+                }
+            })
+        }
+        if (hasSidebar) {
+            val anchorRow = keyRows[minOf(leftSidebarRowCount, keyRows.size) - 1]
+            add(sidebar!!, lParams {
+                topOfParent()
+                bottomToBottom = anchorRow.existingOrNewId
+                leftOfParent()
+                matchConstraintPercentWidth = leftSidebarWidthPercent
             })
         }
         spaceSwipeMoveCursor.registerOnChangeListener(spaceSwipeChangeListener)
@@ -146,6 +166,7 @@ abstract class BaseKeyboard(
 
     private fun createKeyView(def: KeyDef): KeyView {
         return when (def.appearance) {
+            is KeyDef.Appearance.NineKey -> NineKeyView(context, theme, def.appearance)
             is KeyDef.Appearance.AltText -> AltTextKeyView(context, theme, def.appearance)
             is KeyDef.Appearance.ImageText -> ImageTextKeyView(context, theme, def.appearance)
             is KeyDef.Appearance.Text -> TextKeyView(context, theme, def.appearance)
@@ -385,6 +406,10 @@ abstract class BaseKeyboard(
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        val sidebar = leftSidebar
+        if (sidebar != null && ev.x < sidebar.right && ev.y < sidebar.bottom) {
+            return false
+        }
         // intercept ACTION_DOWN and all following events will go to parent's onTouchEvent
         return if (vivoKeypressWorkaround && ev.actionMasked == MotionEvent.ACTION_DOWN) true
         else super.onInterceptTouchEvent(ev)

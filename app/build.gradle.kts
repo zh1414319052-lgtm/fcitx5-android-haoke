@@ -75,10 +75,10 @@ android {
 
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.outputs.forEach { it.versionCode.set(11205) }
+        variant.outputs.forEach { it.versionCode.set(11304) }
     }
     onVariants(selector().withBuildType("release")) { variant ->
-        variant.outputs.forEach { it.versionCode.set(11303) }
+        variant.outputs.forEach { it.versionCode.set(11304) }
     }
 }
 

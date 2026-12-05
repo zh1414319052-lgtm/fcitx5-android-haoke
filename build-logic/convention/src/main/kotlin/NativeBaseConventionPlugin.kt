@@ -29,6 +29,16 @@ open class NativeBaseConventionPlugin : Plugin<Project> {
                             "-DVERSION_NAME=${Versions.baseVersionName}",
                             "-DPREBUILT_DIR=${prebuiltDir.absolutePath}"
                         )
+                        target.findProperty("maxNativeJobs")?.toString()?.toIntOrNull()?.takeIf { it > 0 }?.let { jobs ->
+                            val poolFile = target.rootProject.layout.buildDirectory.file("cmake-job-pool.cmake").get().asFile
+                            poolFile.parentFile.mkdirs()
+                            poolFile.writeText(
+                                "set_property(GLOBAL PROPERTY JOB_POOLS haoke_compile=$jobs haoke_link=1)\n" +
+                                    "set(CMAKE_JOB_POOL_COMPILE haoke_compile CACHE STRING \"\" FORCE)\n" +
+                                    "set(CMAKE_JOB_POOL_LINK haoke_link CACHE STRING \"\" FORCE)\n"
+                            )
+                            arguments("-DCMAKE_PROJECT_INCLUDE=${poolFile.absolutePath.replace('\\', '/')}")
+                        }
                     }
                 }
             }

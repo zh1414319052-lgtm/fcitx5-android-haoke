@@ -40,4 +40,14 @@ sealed class KeyAction {
     data class PickerSwitchAction(val key: PickerWindow.Key? = null) : KeyAction()
 
     data object SpaceLongPressAction : KeyAction()
+
+    data class NineKeyLockSyllableAction(val syllable: String) : KeyAction()
+
+    data object NineKeyUnlockSyllableAction : KeyAction()
+
+    data object ClearComposingAction : KeyAction()
+
+    data object ClearInputFieldAction : KeyAction()
+
+    data object OpenQuickPhrasePanelAction : KeyAction()
 }

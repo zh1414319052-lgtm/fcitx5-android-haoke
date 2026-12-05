@@ -9,6 +9,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.core.FcitxAPI
+import org.fcitx.fcitx5.android.core.FcitxKeyMapping
+import org.fcitx.fcitx5.android.core.KeyState
+import org.fcitx.fcitx5.android.core.KeyStates
+import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
@@ -21,11 +25,16 @@ import org.fcitx.fcitx5.android.input.dialog.InputMethodPickerDialog
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Reset
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Selection
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Stopped
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.ClearComposingAction
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.ClearInputFieldAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.CommitAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.DeleteSelectionAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.FcitxKeyAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.LangSwitchAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.MoveSelectionAction
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.NineKeyLockSyllableAction
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.NineKeyUnlockSyllableAction
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.OpenQuickPhrasePanelAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.PickerSwitchAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.QuickPhraseAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.ShowInputMethodPickerAction
@@ -33,6 +42,7 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SpaceLongPressAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SymAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.UnicodeAction
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
+import org.fcitx.fcitx5.android.input.quickphrase.QuickPhraseWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.switchToNextIME
 import org.mechdancer.dependency.Dependent
@@ -191,6 +201,34 @@ class CommonKeyActionListener :
                         toggleIme()
                     }
                     SpaceLongPressBehavior.ShowPicker -> showInputMethodPicker()
+                }
+            }
+            is NineKeyLockSyllableAction -> postTypingJob(expectedIme) {
+                val superState = KeyStates(KeyState.Virtual, KeyState.Super).states
+                for (ch in action.syllable) {
+                    if (ch in 'a'..'z') {
+                        sendKey(ch, superState)
+                    }
+                }
+                sendKey('\'', superState)
+            }
+            is NineKeyUnlockSyllableAction -> postTypingJob(expectedIme) {
+                sendKey(
+                    KeySym(FcitxKeyMapping.FcitxKey_BackSpace),
+                    KeyStates(KeyState.Virtual, KeyState.Super)
+                )
+            }
+            is ClearComposingAction -> service.postFcitxJob {
+                reset()
+            }
+            is ClearInputFieldAction -> {
+                ContextCompat.getMainExecutor(service).execute {
+                    service.clearCurrentInputField()
+                }
+            }
+            is OpenQuickPhrasePanelAction -> {
+                ContextCompat.getMainExecutor(service).execute {
+                    windowManager.attachWindow(QuickPhraseWindow())
                 }
             }
             else -> {}

@@ -377,6 +377,14 @@ class InputView(
         broadcaster.onSelectionUpdate(start, end)
     }
 
+    fun showClearUndoBanner() {
+        kawaiiBar.showUndoClearBanner()
+    }
+
+    fun dismissClearUndoBanner() {
+        kawaiiBar.dismissUndoClearBanner(discardSnapshot = false)
+    }
+
     @RequiresApi(Build.VERSION_CODES.R)
     fun handleInlineSuggestions(response: InlineSuggestionsResponse): Boolean {
         return kawaiiBar.handleInlineSuggestions(response)

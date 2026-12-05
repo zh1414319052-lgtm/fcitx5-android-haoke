@@ -453,3 +453,35 @@ class ImageTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.ImageT
         updateMargins(newConfig.orientation)
     }
 }
+
+@SuppressLint("ViewConstructor")
+class NineKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.NineKey) :
+    TextKeyView(ctx, theme, def) {
+    val digitText = view(::AutoScaleTextView) {
+        includeFontPadding = false
+        isClickable = false
+        isFocusable = false
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f)
+        setTypeface(typeface, Typeface.NORMAL)
+        text = def.digitText
+        textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
+        setTextColor(theme.altKeyTextColor)
+    }
+
+    init {
+        appearanceView.apply {
+            add(digitText, lParams(wrapContent, wrapContent) {
+                centerHorizontally()
+                topToTop = parentId
+                bottomToTop = mainText.existingOrNewId
+                verticalChainStyle = ConstraintLayout.LayoutParams.CHAIN_PACKED
+            })
+        }
+        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            topToTop = unset
+            topToBottom = digitText.existingOrNewId
+            bottomToBottom = parentId
+            topMargin = dp(2)
+        }
+    }
+}

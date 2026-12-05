@@ -1,21 +1,21 @@
 {
   "scope": "Application/JNI/resources/tests and actual library, build convention, Gradle wrapper and generation inputs; caches excluded; dependency source archives pinned separately",
-  "version": "0.1.3-haoke.3",
-  "versionCode": 11303,
-  "treeSha256": "ae6eccc5d229f6230dc5a32335427faa9b6871867e1951772e4f8c0fe022cadb",
+  "version": "0.1.3-haoke.4",
+  "versionCode": 11304,
+  "treeSha256": "f40e95a026babf7b6aca77c54d183a3cbdbf665353a8f702091eed9b0a331b06",
   "treeHashFormat": "UTF-8 concatenation of sorted sha256 + two spaces + relative path + LF",
   "files": [
     {
       "path": "Build-Formal.ps1",
-      "sha256": "2b8ce74843d8a49dced3624b74979f0a05ccddb16be2a01934ac6611aa7f8216"
+      "sha256": "1e756693dd2225ca33772bff5cd99d85d7017f18bedb3429ebb00c6e374fb036"
     },
     {
       "path": "Build-QA.ps1",
-      "sha256": "be5d6c9fc32fd9c41b06340bcd3fe35e35326823766d34829132a0b4c0aa630f"
+      "sha256": "251cd5b45b510ae57f4c49d13e7261f57ec7c26f52aedd45b1cdf3da839025a8"
     },
     {
       "path": "app/build.gradle.kts",
-      "sha256": "b5ea395dc488adfe53bff20b709e0da9e452ed669b3a6b7eb8cf6f82c2da343d"
+      "sha256": "7d536bc63ba62fa92b12c0c20cbedb09dbe10035117f904bf8285545dbecb843"
     },
     {
       "path": "app/licenses/NotoSansCJK-OFL.txt",
@@ -607,7 +607,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/data/prefs/AppPrefs.kt",
-      "sha256": "a18296aaa754c5810727707c053d69490f663a037c71e44b6706c6b9c86049c1"
+      "sha256": "60fd80960fa92c6309263fdc196e157552ee40847a63c47f0a8302acd505a7ef"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/data/prefs/ManagedPreference.kt",
@@ -763,7 +763,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/FcitxInputMethodService.kt",
-      "sha256": "827bb9967d2f3ab8b977b38ab97ef5a157b4c972a8d5d1355740b4504a85ad58"
+      "sha256": "3429784d279856d3a8628e7bbd0352a508a4b227acd0ece72b37696a50f82dba"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/InputDeviceManager.kt",
@@ -771,7 +771,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/InputView.kt",
-      "sha256": "71bfce5c337a7095706a75036c9ecf0446a627786f32c1cf798e5adcc58cda93"
+      "sha256": "a4a5de3a0bc8792d23168a7bb3b35c6eeb894f9d82f7a47aca36ef0fe4524312"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/LifecycleInputMethodService.kt",
@@ -803,7 +803,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/bar/KawaiiBarComponent.kt",
-      "sha256": "ff2dd8565309a5d686cc4906652237915c600c0f948ab6b8ba708ba58d839574"
+      "sha256": "d7f383929c9a554f9acf2a58b90ff0e4672112b888ad5ed733064360a0e52a76"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/bar/KawaiiBarStateMachine.kt",
@@ -815,7 +815,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/bar/ui/IdleUi.kt",
-      "sha256": "7cbbcddf42ba99dce847beaaea7d62094d331c347e293b2d14a51dd3ade2301c"
+      "sha256": "19e9d11cdc8ae549816c711d0e12b4c4d46a0045c8290db0b4d7df8c6a507d70"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/bar/ui/TitleUi.kt",
@@ -827,7 +827,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/bar/ui/idle/ButtonsBarUi.kt",
-      "sha256": "61c87c7cb8645b1b5b8e296503603873429dc612fe95f6f2fb4be5f3f36c113a"
+      "sha256": "3c0505d2e246f275735a4ced59c3c3d0590562cf4b7729314a4bea5ac9c46849"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/bar/ui/idle/ClipboardSuggestionUi.kt",
@@ -840,6 +840,10 @@
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/bar/ui/idle/NumberRow.kt",
       "sha256": "74aabff985c10af52ec2da189d70445c009191bb5cf0ab7e5b8db7d0f117d4ee"
+    },
+    {
+      "path": "app/src/main/java/org/fcitx/fcitx5/android/input/bar/ui/idle/UndoClearUi.kt",
+      "sha256": "30e7dbd53361dc1eb502b6a8661bca1bc85fef4bfb722242cd08ed56e30c33ff"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/broadcast/InputBroadcastReceiver.kt",
@@ -1050,12 +1054,16 @@
       "sha256": "e54ebdbe08b351c19916b910821771198f2d21b8927e270a9267ae8e4c79047a"
     },
     {
+      "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/AutoLayoutMode.kt",
+      "sha256": "2dce649cf55e76c913476fb179a2c95342d1bd651740975eef907dcbcff24673"
+    },
+    {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/BaseKeyboard.kt",
-      "sha256": "b88d52f4f5afc39ed9580445e44973f03630c5227a335e0310f4e50f754052d3"
+      "sha256": "1c12a1d9fb9de985506b59c60a9004e8aa8814a428b272f0d54cbe77f972be01"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/CommonKeyActionListener.kt",
-      "sha256": "2b91f8ef234342472746474820382e8fb0231539acb626eb494aaf4821a076bd"
+      "sha256": "82e626f8aac7c03afaa7cd995afb215e85d16f4280776ee2fb48684a69ef04a7"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/CustomGestureView.kt",
@@ -1063,7 +1071,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/KeyAction.kt",
-      "sha256": "6ae4c10fd1807fabed19d01ee93dfc1388f3b6a2a75d3c9664e00c65caa444a0"
+      "sha256": "bea01daecc9d84562bc3695d3bb3513d3d0cb492787c783ef7f6f356cd99d2ed"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/KeyActionListener.kt",
@@ -1071,7 +1079,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/KeyDef.kt",
-      "sha256": "4b50518b9dd350550311e91bfdada4dbcce8f5ce2321efa0fc24b31e48f95539"
+      "sha256": "5642cae4e9725ac91545c3ee85dada0a274de0a50768912cfa12d978f6e4d982"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/KeyDefPreset.kt",
@@ -1083,7 +1091,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/KeyView.kt",
-      "sha256": "68a2d061fe00d010a5661501db82756fc8a29ee8f074d42b29145e0db31de8b0"
+      "sha256": "ceb5ee54cc55192a5d5c7dcdace09d75445aad435be2dcc74f8a7381165e3b37"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/KeyboardHeightPercentBase.kt",
@@ -1091,7 +1099,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/KeyboardWindow.kt",
-      "sha256": "c50ab4f932d27e160f080ef0ba39726896b9d7d30b569417d5a9964f61682d32"
+      "sha256": "c8bcdb4ce3a793470a214a86635f8e0f1c22eee153c02b1ac14b6145a5c7738f"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/LangSwitchBehavior.kt",
@@ -1100,6 +1108,10 @@
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/LanguageLayout.kt",
       "sha256": "5be9c95e5392e4f9068d127df6ddf12751491e295053347536c369d8b5aeb3f1"
+    },
+    {
+      "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/NineKeySidebarView.kt",
+      "sha256": "b4aae6f0bd26c8c5aec45da6c55f8d2bb33a8fe52ff52a2c0b8adb2e0897aaa6"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/NumberKeyboard.kt",
@@ -1114,8 +1126,12 @@
       "sha256": "caf2b3746fb6ce6ff1a18120faf39fc04d0b1fc792720d75f9099d9f77ca5298"
     },
     {
+      "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/T9PinyinCatalog.kt",
+      "sha256": "e314a55987294b6387d2d72dbd88269f3a7af00935a4754e1bc59eb17351dc42"
+    },
+    {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/keyboard/TextKeyboard.kt",
-      "sha256": "4f69ffc0aec26aaa620eaed9830e7eacd7ab7904b0b3e3d82c80e128dbed602f"
+      "sha256": "debce2868f7df05bd09cdaa2f21bb112b8a3b9d19a75e090ef0711184276c9db"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/picker/PickerData.kt",
@@ -1196,6 +1212,10 @@
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/preedit/PreeditUi.kt",
       "sha256": "60332e80b7ac2f1ee23dfaa030b62622c2339f812f48794638d46246aaf9db72"
+    },
+    {
+      "path": "app/src/main/java/org/fcitx/fcitx5/android/input/quickphrase/QuickPhraseWindow.kt",
+      "sha256": "88103ef324b016506068e257e42d9e08c0c34761b480b0e7f0b19b0d25abea64"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/input/status/StatusAreaAdapter.kt",
@@ -1551,7 +1571,7 @@
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/utils/AppUtil.kt",
-      "sha256": "01de16fd01e543534be33095cc4989014820e5009f7dcb912da2bbb7f6335e80"
+      "sha256": "9a4dcf948485c60a3a91f2af891694d1131706ecdbe3ac8b344808f6b848508a"
     },
     {
       "path": "app/src/main/java/org/fcitx/fcitx5/android/utils/Array.kt",
@@ -2575,7 +2595,7 @@
     },
     {
       "path": "app/src/main/res/values-aa/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-aa/update_strings.xml",
@@ -2599,7 +2619,7 @@
     },
     {
       "path": "app/src/main/res/values-ab/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ab/update_strings.xml",
@@ -2623,7 +2643,7 @@
     },
     {
       "path": "app/src/main/res/values-ae/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ae/update_strings.xml",
@@ -2647,7 +2667,7 @@
     },
     {
       "path": "app/src/main/res/values-af/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-af/update_strings.xml",
@@ -2671,7 +2691,7 @@
     },
     {
       "path": "app/src/main/res/values-ak/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ak/update_strings.xml",
@@ -2695,7 +2715,7 @@
     },
     {
       "path": "app/src/main/res/values-am/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-am/update_strings.xml",
@@ -2719,7 +2739,7 @@
     },
     {
       "path": "app/src/main/res/values-an/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-an/update_strings.xml",
@@ -2743,7 +2763,7 @@
     },
     {
       "path": "app/src/main/res/values-ar/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ar/update_strings.xml",
@@ -2767,7 +2787,7 @@
     },
     {
       "path": "app/src/main/res/values-as/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-as/update_strings.xml",
@@ -2791,7 +2811,7 @@
     },
     {
       "path": "app/src/main/res/values-av/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-av/update_strings.xml",
@@ -2815,7 +2835,7 @@
     },
     {
       "path": "app/src/main/res/values-ay/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ay/update_strings.xml",
@@ -2839,7 +2859,7 @@
     },
     {
       "path": "app/src/main/res/values-az/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-az/update_strings.xml",
@@ -2863,7 +2883,7 @@
     },
     {
       "path": "app/src/main/res/values-b+zh+Hans/ui_strings.xml",
-      "sha256": "f3c57a32ef5e24dc2b8717a7467fe6179e1a53a783c5e165faddb456e61a6982"
+      "sha256": "11c58ac1eebd88814fd5885a80ccfa99d2371c931a16ad9940613661c4dde98a"
     },
     {
       "path": "app/src/main/res/values-b+zh+Hans/update_strings.xml",
@@ -2887,7 +2907,7 @@
     },
     {
       "path": "app/src/main/res/values-b+zh+Hant/ui_strings.xml",
-      "sha256": "f3c57a32ef5e24dc2b8717a7467fe6179e1a53a783c5e165faddb456e61a6982"
+      "sha256": "11c58ac1eebd88814fd5885a80ccfa99d2371c931a16ad9940613661c4dde98a"
     },
     {
       "path": "app/src/main/res/values-b+zh+Hant/update_strings.xml",
@@ -2911,7 +2931,7 @@
     },
     {
       "path": "app/src/main/res/values-ba/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ba/update_strings.xml",
@@ -2935,7 +2955,7 @@
     },
     {
       "path": "app/src/main/res/values-be/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-be/update_strings.xml",
@@ -2959,7 +2979,7 @@
     },
     {
       "path": "app/src/main/res/values-bg/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-bg/update_strings.xml",
@@ -2983,7 +3003,7 @@
     },
     {
       "path": "app/src/main/res/values-bh/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-bh/update_strings.xml",
@@ -3007,7 +3027,7 @@
     },
     {
       "path": "app/src/main/res/values-bi/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-bi/update_strings.xml",
@@ -3031,7 +3051,7 @@
     },
     {
       "path": "app/src/main/res/values-bm/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-bm/update_strings.xml",
@@ -3055,7 +3075,7 @@
     },
     {
       "path": "app/src/main/res/values-bn/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-bn/update_strings.xml",
@@ -3079,7 +3099,7 @@
     },
     {
       "path": "app/src/main/res/values-bo/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-bo/update_strings.xml",
@@ -3103,7 +3123,7 @@
     },
     {
       "path": "app/src/main/res/values-br/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-br/update_strings.xml",
@@ -3127,7 +3147,7 @@
     },
     {
       "path": "app/src/main/res/values-bs/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-bs/update_strings.xml",
@@ -3151,7 +3171,7 @@
     },
     {
       "path": "app/src/main/res/values-ca/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ca/update_strings.xml",
@@ -3175,7 +3195,7 @@
     },
     {
       "path": "app/src/main/res/values-ce/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ce/update_strings.xml",
@@ -3199,7 +3219,7 @@
     },
     {
       "path": "app/src/main/res/values-ch/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ch/update_strings.xml",
@@ -3223,7 +3243,7 @@
     },
     {
       "path": "app/src/main/res/values-co/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-co/update_strings.xml",
@@ -3247,7 +3267,7 @@
     },
     {
       "path": "app/src/main/res/values-cr/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-cr/update_strings.xml",
@@ -3271,7 +3291,7 @@
     },
     {
       "path": "app/src/main/res/values-cs/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-cs/update_strings.xml",
@@ -3295,7 +3315,7 @@
     },
     {
       "path": "app/src/main/res/values-cu/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-cu/update_strings.xml",
@@ -3319,7 +3339,7 @@
     },
     {
       "path": "app/src/main/res/values-cv/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-cv/update_strings.xml",
@@ -3343,7 +3363,7 @@
     },
     {
       "path": "app/src/main/res/values-cy/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-cy/update_strings.xml",
@@ -3367,7 +3387,7 @@
     },
     {
       "path": "app/src/main/res/values-da/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-da/update_strings.xml",
@@ -3391,7 +3411,7 @@
     },
     {
       "path": "app/src/main/res/values-de/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-de/update_strings.xml",
@@ -3415,7 +3435,7 @@
     },
     {
       "path": "app/src/main/res/values-dv/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-dv/update_strings.xml",
@@ -3439,7 +3459,7 @@
     },
     {
       "path": "app/src/main/res/values-dz/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-dz/update_strings.xml",
@@ -3463,7 +3483,7 @@
     },
     {
       "path": "app/src/main/res/values-ee/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ee/update_strings.xml",
@@ -3487,7 +3507,7 @@
     },
     {
       "path": "app/src/main/res/values-el/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-el/update_strings.xml",
@@ -3511,7 +3531,7 @@
     },
     {
       "path": "app/src/main/res/values-en/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-en/update_strings.xml",
@@ -3535,7 +3555,7 @@
     },
     {
       "path": "app/src/main/res/values-eo/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-eo/update_strings.xml",
@@ -3559,7 +3579,7 @@
     },
     {
       "path": "app/src/main/res/values-es/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-es/update_strings.xml",
@@ -3583,7 +3603,7 @@
     },
     {
       "path": "app/src/main/res/values-et/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-et/update_strings.xml",
@@ -3607,7 +3627,7 @@
     },
     {
       "path": "app/src/main/res/values-eu/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-eu/update_strings.xml",
@@ -3631,7 +3651,7 @@
     },
     {
       "path": "app/src/main/res/values-fa/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-fa/update_strings.xml",
@@ -3655,7 +3675,7 @@
     },
     {
       "path": "app/src/main/res/values-ff/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ff/update_strings.xml",
@@ -3679,7 +3699,7 @@
     },
     {
       "path": "app/src/main/res/values-fi/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-fi/update_strings.xml",
@@ -3703,7 +3723,7 @@
     },
     {
       "path": "app/src/main/res/values-fj/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-fj/update_strings.xml",
@@ -3727,7 +3747,7 @@
     },
     {
       "path": "app/src/main/res/values-fo/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-fo/update_strings.xml",
@@ -3751,7 +3771,7 @@
     },
     {
       "path": "app/src/main/res/values-fr/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-fr/update_strings.xml",
@@ -3775,7 +3795,7 @@
     },
     {
       "path": "app/src/main/res/values-fy/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-fy/update_strings.xml",
@@ -3799,7 +3819,7 @@
     },
     {
       "path": "app/src/main/res/values-ga/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ga/update_strings.xml",
@@ -3823,7 +3843,7 @@
     },
     {
       "path": "app/src/main/res/values-gd/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-gd/update_strings.xml",
@@ -3847,7 +3867,7 @@
     },
     {
       "path": "app/src/main/res/values-gl/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-gl/update_strings.xml",
@@ -3871,7 +3891,7 @@
     },
     {
       "path": "app/src/main/res/values-gn/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-gn/update_strings.xml",
@@ -3895,7 +3915,7 @@
     },
     {
       "path": "app/src/main/res/values-gu/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-gu/update_strings.xml",
@@ -3919,7 +3939,7 @@
     },
     {
       "path": "app/src/main/res/values-gv/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-gv/update_strings.xml",
@@ -3943,7 +3963,7 @@
     },
     {
       "path": "app/src/main/res/values-ha/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ha/update_strings.xml",
@@ -3967,7 +3987,7 @@
     },
     {
       "path": "app/src/main/res/values-he/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-he/update_strings.xml",
@@ -3991,7 +4011,7 @@
     },
     {
       "path": "app/src/main/res/values-hi/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-hi/update_strings.xml",
@@ -4015,7 +4035,7 @@
     },
     {
       "path": "app/src/main/res/values-ho/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ho/update_strings.xml",
@@ -4039,7 +4059,7 @@
     },
     {
       "path": "app/src/main/res/values-hr/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-hr/update_strings.xml",
@@ -4063,7 +4083,7 @@
     },
     {
       "path": "app/src/main/res/values-ht/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ht/update_strings.xml",
@@ -4087,7 +4107,7 @@
     },
     {
       "path": "app/src/main/res/values-hu/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-hu/update_strings.xml",
@@ -4111,7 +4131,7 @@
     },
     {
       "path": "app/src/main/res/values-hy/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-hy/update_strings.xml",
@@ -4135,7 +4155,7 @@
     },
     {
       "path": "app/src/main/res/values-hz/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-hz/update_strings.xml",
@@ -4159,7 +4179,7 @@
     },
     {
       "path": "app/src/main/res/values-ia/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ia/update_strings.xml",
@@ -4183,7 +4203,7 @@
     },
     {
       "path": "app/src/main/res/values-id/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-id/update_strings.xml",
@@ -4207,7 +4227,7 @@
     },
     {
       "path": "app/src/main/res/values-ie/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ie/update_strings.xml",
@@ -4231,7 +4251,7 @@
     },
     {
       "path": "app/src/main/res/values-ig/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ig/update_strings.xml",
@@ -4255,7 +4275,7 @@
     },
     {
       "path": "app/src/main/res/values-ii/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ii/update_strings.xml",
@@ -4279,7 +4299,7 @@
     },
     {
       "path": "app/src/main/res/values-ik/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ik/update_strings.xml",
@@ -4303,7 +4323,7 @@
     },
     {
       "path": "app/src/main/res/values-io/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-io/update_strings.xml",
@@ -4327,7 +4347,7 @@
     },
     {
       "path": "app/src/main/res/values-is/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-is/update_strings.xml",
@@ -4351,7 +4371,7 @@
     },
     {
       "path": "app/src/main/res/values-it/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-it/update_strings.xml",
@@ -4375,7 +4395,7 @@
     },
     {
       "path": "app/src/main/res/values-iu/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-iu/update_strings.xml",
@@ -4399,7 +4419,7 @@
     },
     {
       "path": "app/src/main/res/values-ja/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ja/update_strings.xml",
@@ -4423,7 +4443,7 @@
     },
     {
       "path": "app/src/main/res/values-jv/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-jv/update_strings.xml",
@@ -4447,7 +4467,7 @@
     },
     {
       "path": "app/src/main/res/values-ka/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ka/update_strings.xml",
@@ -4471,7 +4491,7 @@
     },
     {
       "path": "app/src/main/res/values-kg/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-kg/update_strings.xml",
@@ -4495,7 +4515,7 @@
     },
     {
       "path": "app/src/main/res/values-ki/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ki/update_strings.xml",
@@ -4519,7 +4539,7 @@
     },
     {
       "path": "app/src/main/res/values-kj/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-kj/update_strings.xml",
@@ -4543,7 +4563,7 @@
     },
     {
       "path": "app/src/main/res/values-kk/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-kk/update_strings.xml",
@@ -4567,7 +4587,7 @@
     },
     {
       "path": "app/src/main/res/values-kl/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-kl/update_strings.xml",
@@ -4591,7 +4611,7 @@
     },
     {
       "path": "app/src/main/res/values-km/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-km/update_strings.xml",
@@ -4615,7 +4635,7 @@
     },
     {
       "path": "app/src/main/res/values-kn/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-kn/update_strings.xml",
@@ -4639,7 +4659,7 @@
     },
     {
       "path": "app/src/main/res/values-ko/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ko/update_strings.xml",
@@ -4663,7 +4683,7 @@
     },
     {
       "path": "app/src/main/res/values-kr/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-kr/update_strings.xml",
@@ -4687,7 +4707,7 @@
     },
     {
       "path": "app/src/main/res/values-ks/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ks/update_strings.xml",
@@ -4711,7 +4731,7 @@
     },
     {
       "path": "app/src/main/res/values-ku/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ku/update_strings.xml",
@@ -4735,7 +4755,7 @@
     },
     {
       "path": "app/src/main/res/values-kv/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-kv/update_strings.xml",
@@ -4759,7 +4779,7 @@
     },
     {
       "path": "app/src/main/res/values-kw/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-kw/update_strings.xml",
@@ -4783,7 +4803,7 @@
     },
     {
       "path": "app/src/main/res/values-ky/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ky/update_strings.xml",
@@ -4807,7 +4827,7 @@
     },
     {
       "path": "app/src/main/res/values-la/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-la/update_strings.xml",
@@ -4831,7 +4851,7 @@
     },
     {
       "path": "app/src/main/res/values-lb/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-lb/update_strings.xml",
@@ -4855,7 +4875,7 @@
     },
     {
       "path": "app/src/main/res/values-lg/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-lg/update_strings.xml",
@@ -4879,7 +4899,7 @@
     },
     {
       "path": "app/src/main/res/values-li/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-li/update_strings.xml",
@@ -4903,7 +4923,7 @@
     },
     {
       "path": "app/src/main/res/values-ln/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ln/update_strings.xml",
@@ -4927,7 +4947,7 @@
     },
     {
       "path": "app/src/main/res/values-lo/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-lo/update_strings.xml",
@@ -4951,7 +4971,7 @@
     },
     {
       "path": "app/src/main/res/values-lt/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-lt/update_strings.xml",
@@ -4975,7 +4995,7 @@
     },
     {
       "path": "app/src/main/res/values-lu/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-lu/update_strings.xml",
@@ -4999,7 +5019,7 @@
     },
     {
       "path": "app/src/main/res/values-lv/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-lv/update_strings.xml",
@@ -5023,7 +5043,7 @@
     },
     {
       "path": "app/src/main/res/values-mg/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-mg/update_strings.xml",
@@ -5047,7 +5067,7 @@
     },
     {
       "path": "app/src/main/res/values-mh/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-mh/update_strings.xml",
@@ -5071,7 +5091,7 @@
     },
     {
       "path": "app/src/main/res/values-mi/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-mi/update_strings.xml",
@@ -5095,7 +5115,7 @@
     },
     {
       "path": "app/src/main/res/values-mk/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-mk/update_strings.xml",
@@ -5119,7 +5139,7 @@
     },
     {
       "path": "app/src/main/res/values-ml/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ml/update_strings.xml",
@@ -5143,7 +5163,7 @@
     },
     {
       "path": "app/src/main/res/values-mn/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-mn/update_strings.xml",
@@ -5167,7 +5187,7 @@
     },
     {
       "path": "app/src/main/res/values-mr/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-mr/update_strings.xml",
@@ -5191,7 +5211,7 @@
     },
     {
       "path": "app/src/main/res/values-ms/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ms/update_strings.xml",
@@ -5215,7 +5235,7 @@
     },
     {
       "path": "app/src/main/res/values-mt/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-mt/update_strings.xml",
@@ -5239,7 +5259,7 @@
     },
     {
       "path": "app/src/main/res/values-my/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-my/update_strings.xml",
@@ -5263,7 +5283,7 @@
     },
     {
       "path": "app/src/main/res/values-na/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-na/update_strings.xml",
@@ -5287,7 +5307,7 @@
     },
     {
       "path": "app/src/main/res/values-nb/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-nb/update_strings.xml",
@@ -5311,7 +5331,7 @@
     },
     {
       "path": "app/src/main/res/values-nd/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-nd/update_strings.xml",
@@ -5335,7 +5355,7 @@
     },
     {
       "path": "app/src/main/res/values-ne/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ne/update_strings.xml",
@@ -5359,7 +5379,7 @@
     },
     {
       "path": "app/src/main/res/values-ng/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ng/update_strings.xml",
@@ -5395,7 +5415,7 @@
     },
     {
       "path": "app/src/main/res/values-nl/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-nl/update_strings.xml",
@@ -5419,7 +5439,7 @@
     },
     {
       "path": "app/src/main/res/values-nn/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-nn/update_strings.xml",
@@ -5443,7 +5463,7 @@
     },
     {
       "path": "app/src/main/res/values-no/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-no/update_strings.xml",
@@ -5467,7 +5487,7 @@
     },
     {
       "path": "app/src/main/res/values-nr/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-nr/update_strings.xml",
@@ -5491,7 +5511,7 @@
     },
     {
       "path": "app/src/main/res/values-nv/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-nv/update_strings.xml",
@@ -5515,7 +5535,7 @@
     },
     {
       "path": "app/src/main/res/values-ny/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ny/update_strings.xml",
@@ -5539,7 +5559,7 @@
     },
     {
       "path": "app/src/main/res/values-oc/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-oc/update_strings.xml",
@@ -5563,7 +5583,7 @@
     },
     {
       "path": "app/src/main/res/values-oj/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-oj/update_strings.xml",
@@ -5587,7 +5607,7 @@
     },
     {
       "path": "app/src/main/res/values-om/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-om/update_strings.xml",
@@ -5611,7 +5631,7 @@
     },
     {
       "path": "app/src/main/res/values-or/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-or/update_strings.xml",
@@ -5635,7 +5655,7 @@
     },
     {
       "path": "app/src/main/res/values-os/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-os/update_strings.xml",
@@ -5659,7 +5679,7 @@
     },
     {
       "path": "app/src/main/res/values-pa/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-pa/update_strings.xml",
@@ -5683,7 +5703,7 @@
     },
     {
       "path": "app/src/main/res/values-pi/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-pi/update_strings.xml",
@@ -5707,7 +5727,7 @@
     },
     {
       "path": "app/src/main/res/values-pl/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-pl/update_strings.xml",
@@ -5731,7 +5751,7 @@
     },
     {
       "path": "app/src/main/res/values-ps/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ps/update_strings.xml",
@@ -5755,7 +5775,7 @@
     },
     {
       "path": "app/src/main/res/values-pt/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-pt/update_strings.xml",
@@ -5779,7 +5799,7 @@
     },
     {
       "path": "app/src/main/res/values-qu/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-qu/update_strings.xml",
@@ -5803,7 +5823,7 @@
     },
     {
       "path": "app/src/main/res/values-rm/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-rm/update_strings.xml",
@@ -5827,7 +5847,7 @@
     },
     {
       "path": "app/src/main/res/values-rn/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-rn/update_strings.xml",
@@ -5851,7 +5871,7 @@
     },
     {
       "path": "app/src/main/res/values-ro/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ro/update_strings.xml",
@@ -5875,7 +5895,7 @@
     },
     {
       "path": "app/src/main/res/values-ru/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ru/update_strings.xml",
@@ -5899,7 +5919,7 @@
     },
     {
       "path": "app/src/main/res/values-rw/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-rw/update_strings.xml",
@@ -5923,7 +5943,7 @@
     },
     {
       "path": "app/src/main/res/values-sa/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sa/update_strings.xml",
@@ -5947,7 +5967,7 @@
     },
     {
       "path": "app/src/main/res/values-sc/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sc/update_strings.xml",
@@ -5971,7 +5991,7 @@
     },
     {
       "path": "app/src/main/res/values-sd/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sd/update_strings.xml",
@@ -5995,7 +6015,7 @@
     },
     {
       "path": "app/src/main/res/values-se/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-se/update_strings.xml",
@@ -6019,7 +6039,7 @@
     },
     {
       "path": "app/src/main/res/values-sg/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sg/update_strings.xml",
@@ -6043,7 +6063,7 @@
     },
     {
       "path": "app/src/main/res/values-si/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-si/update_strings.xml",
@@ -6067,7 +6087,7 @@
     },
     {
       "path": "app/src/main/res/values-sk/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sk/update_strings.xml",
@@ -6091,7 +6111,7 @@
     },
     {
       "path": "app/src/main/res/values-sl/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sl/update_strings.xml",
@@ -6115,7 +6135,7 @@
     },
     {
       "path": "app/src/main/res/values-sm/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sm/update_strings.xml",
@@ -6139,7 +6159,7 @@
     },
     {
       "path": "app/src/main/res/values-sn/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sn/update_strings.xml",
@@ -6163,7 +6183,7 @@
     },
     {
       "path": "app/src/main/res/values-so/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-so/update_strings.xml",
@@ -6187,7 +6207,7 @@
     },
     {
       "path": "app/src/main/res/values-sq/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sq/update_strings.xml",
@@ -6211,7 +6231,7 @@
     },
     {
       "path": "app/src/main/res/values-sr/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sr/update_strings.xml",
@@ -6235,7 +6255,7 @@
     },
     {
       "path": "app/src/main/res/values-ss/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ss/update_strings.xml",
@@ -6259,7 +6279,7 @@
     },
     {
       "path": "app/src/main/res/values-st/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-st/update_strings.xml",
@@ -6283,7 +6303,7 @@
     },
     {
       "path": "app/src/main/res/values-su/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-su/update_strings.xml",
@@ -6307,7 +6327,7 @@
     },
     {
       "path": "app/src/main/res/values-sv/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sv/update_strings.xml",
@@ -6331,7 +6351,7 @@
     },
     {
       "path": "app/src/main/res/values-sw/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-sw/update_strings.xml",
@@ -6355,7 +6375,7 @@
     },
     {
       "path": "app/src/main/res/values-ta/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ta/update_strings.xml",
@@ -6379,7 +6399,7 @@
     },
     {
       "path": "app/src/main/res/values-te/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-te/update_strings.xml",
@@ -6403,7 +6423,7 @@
     },
     {
       "path": "app/src/main/res/values-tg/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-tg/update_strings.xml",
@@ -6427,7 +6447,7 @@
     },
     {
       "path": "app/src/main/res/values-th/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-th/update_strings.xml",
@@ -6451,7 +6471,7 @@
     },
     {
       "path": "app/src/main/res/values-ti/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ti/update_strings.xml",
@@ -6475,7 +6495,7 @@
     },
     {
       "path": "app/src/main/res/values-tk/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-tk/update_strings.xml",
@@ -6499,7 +6519,7 @@
     },
     {
       "path": "app/src/main/res/values-tl/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-tl/update_strings.xml",
@@ -6523,7 +6543,7 @@
     },
     {
       "path": "app/src/main/res/values-tn/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-tn/update_strings.xml",
@@ -6547,7 +6567,7 @@
     },
     {
       "path": "app/src/main/res/values-to/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-to/update_strings.xml",
@@ -6571,7 +6591,7 @@
     },
     {
       "path": "app/src/main/res/values-tr/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-tr/update_strings.xml",
@@ -6595,7 +6615,7 @@
     },
     {
       "path": "app/src/main/res/values-ts/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ts/update_strings.xml",
@@ -6619,7 +6639,7 @@
     },
     {
       "path": "app/src/main/res/values-tt/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-tt/update_strings.xml",
@@ -6643,7 +6663,7 @@
     },
     {
       "path": "app/src/main/res/values-tw/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-tw/update_strings.xml",
@@ -6667,7 +6687,7 @@
     },
     {
       "path": "app/src/main/res/values-ty/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ty/update_strings.xml",
@@ -6691,7 +6711,7 @@
     },
     {
       "path": "app/src/main/res/values-ug/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ug/update_strings.xml",
@@ -6715,7 +6735,7 @@
     },
     {
       "path": "app/src/main/res/values-uk/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-uk/update_strings.xml",
@@ -6739,7 +6759,7 @@
     },
     {
       "path": "app/src/main/res/values-ur/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ur/update_strings.xml",
@@ -6763,7 +6783,7 @@
     },
     {
       "path": "app/src/main/res/values-uz/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-uz/update_strings.xml",
@@ -6787,7 +6807,7 @@
     },
     {
       "path": "app/src/main/res/values-ve/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-ve/update_strings.xml",
@@ -6811,7 +6831,7 @@
     },
     {
       "path": "app/src/main/res/values-vi/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-vi/update_strings.xml",
@@ -6835,7 +6855,7 @@
     },
     {
       "path": "app/src/main/res/values-vo/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-vo/update_strings.xml",
@@ -6859,7 +6879,7 @@
     },
     {
       "path": "app/src/main/res/values-wa/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-wa/update_strings.xml",
@@ -6883,7 +6903,7 @@
     },
     {
       "path": "app/src/main/res/values-wo/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-wo/update_strings.xml",
@@ -6907,7 +6927,7 @@
     },
     {
       "path": "app/src/main/res/values-xh/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-xh/update_strings.xml",
@@ -6931,7 +6951,7 @@
     },
     {
       "path": "app/src/main/res/values-yi/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-yi/update_strings.xml",
@@ -6955,7 +6975,7 @@
     },
     {
       "path": "app/src/main/res/values-yo/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-yo/update_strings.xml",
@@ -6979,7 +6999,7 @@
     },
     {
       "path": "app/src/main/res/values-za/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-za/update_strings.xml",
@@ -7003,7 +7023,7 @@
     },
     {
       "path": "app/src/main/res/values-zh-rCN/ui_strings.xml",
-      "sha256": "f3c57a32ef5e24dc2b8717a7467fe6179e1a53a783c5e165faddb456e61a6982"
+      "sha256": "11c58ac1eebd88814fd5885a80ccfa99d2371c931a16ad9940613661c4dde98a"
     },
     {
       "path": "app/src/main/res/values-zh-rCN/update_strings.xml",
@@ -7027,7 +7047,7 @@
     },
     {
       "path": "app/src/main/res/values-zh-rHK/ui_strings.xml",
-      "sha256": "f3c57a32ef5e24dc2b8717a7467fe6179e1a53a783c5e165faddb456e61a6982"
+      "sha256": "11c58ac1eebd88814fd5885a80ccfa99d2371c931a16ad9940613661c4dde98a"
     },
     {
       "path": "app/src/main/res/values-zh-rHK/update_strings.xml",
@@ -7051,7 +7071,7 @@
     },
     {
       "path": "app/src/main/res/values-zh-rTW/ui_strings.xml",
-      "sha256": "f3c57a32ef5e24dc2b8717a7467fe6179e1a53a783c5e165faddb456e61a6982"
+      "sha256": "11c58ac1eebd88814fd5885a80ccfa99d2371c931a16ad9940613661c4dde98a"
     },
     {
       "path": "app/src/main/res/values-zh-rTW/update_strings.xml",
@@ -7075,7 +7095,7 @@
     },
     {
       "path": "app/src/main/res/values-zh/ui_strings.xml",
-      "sha256": "f3c57a32ef5e24dc2b8717a7467fe6179e1a53a783c5e165faddb456e61a6982"
+      "sha256": "11c58ac1eebd88814fd5885a80ccfa99d2371c931a16ad9940613661c4dde98a"
     },
     {
       "path": "app/src/main/res/values-zh/update_strings.xml",
@@ -7099,7 +7119,7 @@
     },
     {
       "path": "app/src/main/res/values-zu/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values-zu/update_strings.xml",
@@ -7159,11 +7179,11 @@
     },
     {
       "path": "app/src/main/res/values/ui_ids.xml",
-      "sha256": "82f65e49e6e867888973869726c701971ac1fc6e69b27883ee62ff379bd59349"
+      "sha256": "619d3a0b777b7bafb2a701cf0dd2190e4a8c185871445198cf9cbee3815d0364"
     },
     {
       "path": "app/src/main/res/values/ui_strings.xml",
-      "sha256": "731c8d5435cb8e6e69f5aad61e160c535a4ed5ef4103cc7a0ccb1f7542c50dde"
+      "sha256": "53a3fdc628a482acbadcba68adac85c0656fb8dff7d68cd5847348c89bfb5377"
     },
     {
       "path": "app/src/main/res/values/ui_styles.xml",
@@ -7200,6 +7220,10 @@
     {
       "path": "app/src/test/java/org/fcitx/fcitx5/android/LanguageLayoutTest.kt",
       "sha256": "e6d64b99aad6bfda1bf9adf8a8aac0aaa559a8df8adf862ff5d381c1b9cfd71f"
+    },
+    {
+      "path": "app/src/test/java/org/fcitx/fcitx5/android/NineKeyAndAutoLayoutTest.kt",
+      "sha256": "ea5061d12fa8c49628aef1e77de246598fcc8846138c9918144d56a0062ef877"
     },
     {
       "path": "app/src/test/java/org/fcitx/fcitx5/android/PrimaryLanguageTest.kt",
@@ -7279,7 +7303,7 @@
     },
     {
       "path": "build-logic/convention/src/main/kotlin/NativeBaseConventionPlugin.kt",
-      "sha256": "92f19607ba429713abcfd5451773f3cb74516c9131f0d84c12be95a744b89589"
+      "sha256": "ec24eae1203b00989617a5536dc9fcf487e2a0db0abc3fb109372860f731d3a7"
     },
     {
       "path": "build-logic/convention/src/main/kotlin/NativeBuildTasks.kt",
@@ -77567,11 +77591,11 @@
     },
     {
       "path": "plugin/rime/src/main/cpp/haoke-rime-nine-key.patch",
-      "sha256": "579bc1353813a845831f8efde50bd3dac47822f3d8f0ca54d0ec1b322d43d289"
+      "sha256": "786550606054e01dde75f0c63b244c80661a0588b7628ec9c1af1cea55be1ef3"
     },
     {
       "path": "plugin/rime/src/main/cpp/haoke_pinyin_t9.schema.yaml",
-      "sha256": "48b4d6cb2c9b1a9c3373f55cb5d68185b62e21ea62540abe106cac660e8d2347"
+      "sha256": "7c834304d5370eb67eb01c75256c591e506a963a26b7a2ed81df580be301fabd"
     },
     {
       "path": "plugin/rime/src/main/cpp/rime-essay/.git",
@@ -78823,11 +78847,11 @@
     },
     {
       "path": "tools/sign_release.py",
-      "sha256": "6b9dff34d2f9e41b7200e01fde540f274bd97519bd3eb2e75edfef60418aef20"
+      "sha256": "b2fb53ea8db4814c9681a0507f33e0c8ce70e2b7b03c57486b65c237b6abacbf"
     },
     {
       "path": "tools/verify_release_apk.py",
-      "sha256": "4278f6a832ca6771dcdc58702bf5bf701ace310db3d4d8ea16c45befeaf16140"
+      "sha256": "4af9dc929ceab1d0ba40abb3674032225d23afa02daf603a38055f702ef22827"
     }
   ]
 }

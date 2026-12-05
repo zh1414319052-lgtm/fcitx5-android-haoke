@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Verify actual formal product, ZIP, ELF dependencies, four ABIs and Android 14 signature.
+import argparse
 import hashlib
 import json
 import os
@@ -10,15 +11,28 @@ import subprocess
 import sys
 import zipfile
 
-apk = Path(sys.argv[1])
+parser = argparse.ArgumentParser(description='Verify actual formal product APK.')
+parser.add_argument('apk', type=Path)
+parser.add_argument('out', nargs='?', type=Path, default=None)
+parser.add_argument('--version', default='0.1.3-haoke.4')
+parser.add_argument('--version-code', type=int, default=11304)
+args = parser.parse_args()
+
+apk = args.apk
 sdk = Path(r'C:\Users\Administrator\AppData\Local\Android\Sdk')
 tools = sdk / 'build-tools/36.0.0'
 os.environ['JAVA_HOME'] = r'C:\Program Files\Android\Android Studio\jbr'
 os.environ['PATH'] = os.environ['JAVA_HOME'] + r'\bin;' + os.environ['PATH']
 expected = {'armeabi-v7a': (1, 40), 'arm64-v8a': (2, 183), 'x86': (1, 3), 'x86_64': (2, 62)}
 triples = dict(zip(expected, ['arm-linux-androideabi', 'aarch64-linux-android', 'i686-linux-android', 'x86_64-linux-android']))
-stubs = sdk / 'ndk/28.0.13004108/toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib'
-result = {'apk': str(apk), 'size': apk.stat().st_size, 'sha256': hashlib.file_digest(apk.open('rb'), 'sha256').hexdigest(), 'abis': {}}
+ndk_root = sdk / 'ndk'
+preferred_ndk = ndk_root / '28.0.13004108'
+if not preferred_ndk.is_dir():
+    installed_ndks = sorted([p for p in ndk_root.iterdir() if p.is_dir()], key=lambda p: p.name)
+    assert installed_ndks, f'No Android NDK found under {ndk_root}'
+    preferred_ndk = installed_ndks[-1]
+stubs = preferred_ndk / 'toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib'
+result = {'apk': str(apk), 'size': apk.stat().st_size, 'sha256': hashlib.file_digest(apk.open('rb'), 'sha256').hexdigest(), 'ndkSysroot': preferred_ndk.name, 'abis': {}}
 
 def run(args):
     p = subprocess.run([str(a) for a in args], capture_output=True, text=True, encoding='utf-8', errors='replace')
@@ -92,7 +106,7 @@ with zipfile.ZipFile(apk) as z:
     result['zipIntegrity'] = 'PASS'
 badging = run([tools / 'aapt2.exe', 'dump', 'badging', apk])
 result['badging'] = [s for s in badging.splitlines() if re.match(r'package:|(?:minS|s)dkVersion:|targetSdkVersion:|native-code:|uses-feature:|uses-library', s)]
-assert "minSdkVersion:'23'" in badging and "versionCode='11303'" in badging and "versionName='0.1.3-haoke.3'" in badging
+assert "minSdkVersion:'23'" in badging and f"versionCode='{args.version_code}'" in badging and f"versionName='{args.version}'" in badging
 assert "name='org.fcitx.fcitx5.android.haoke'" in badging
 assert not re.search(r'^application-debuggable', badging, re.M)
 result['signatureAllSupportedApis'] = run([tools / 'apksigner.bat', 'verify', '--verbose', '--print-certs', apk])
@@ -100,6 +114,6 @@ assert 'a455f0d17ec4f31972c9a1dc7d9e3c8f5a7c31dd1e101765d25827780a917bf3' in res
 result['signatureAndroid14'] = run([tools / 'apksigner.bat', 'verify', '--min-sdk-version', '34', '--max-sdk-version', '34', '--verbose', apk])
 result['zipalign16k'] = run([tools / 'zipalign.exe', '-c', '-P', '16', '4', apk]) or 'PASS'
 result['runtimeAndroid14'] = 'NOT TESTED; no authorized Android14 physical device connected'
-out = apk.parent / 'universal-verification.json' if len(sys.argv) < 3 else Path(sys.argv[2])
+out = args.out if args.out is not None else (apk.parent / 'universal-verification.json')
 out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
 print(json.dumps(result, ensure_ascii=False, indent=2))

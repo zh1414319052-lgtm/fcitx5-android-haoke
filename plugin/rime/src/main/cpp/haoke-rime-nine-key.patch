@@ -247,11 +247,97 @@ index a87c78b..cf3fcc0 100644
  
      std::unique_ptr<Action> imAction_;
 diff --git a/src/rimestate.cpp b/src/rimestate.cpp
-index 3f71019..2d07073 100644
+index 3f71019..cc6a025 100644
 --- a/src/rimestate.cpp
 +++ b/src/rimestate.cpp
-@@ -50,13 +50,29 @@ bool emptyExceptAux(const InputPanel &inputPanel) {
+@@ -48,15 +48,115 @@ bool emptyExceptAux(const InputPanel &inputPanel) {
+            (!inputPanel.candidateList() || inputPanel.candidateList()->empty());
+ }
  
++char nineKeyDigitForLetter(char ch) {
++    switch (ch) {
++    case 'a':
++    case 'b':
++    case 'c':
++        return '2';
++    case 'd':
++    case 'e':
++    case 'f':
++        return '3';
++    case 'g':
++    case 'h':
++    case 'i':
++        return '4';
++    case 'j':
++    case 'k':
++    case 'l':
++        return '5';
++    case 'm':
++    case 'n':
++    case 'o':
++        return '6';
++    case 'p':
++    case 'q':
++    case 'r':
++    case 's':
++        return '7';
++    case 't':
++    case 'u':
++    case 'v':
++        return '8';
++    case 'w':
++    case 'x':
++    case 'y':
++    case 'z':
++        return '9';
++    default:
++        return '\0';
++    }
++}
++
++size_t countUnconfirmedCodeChars(const RimeContext &context) {
++    if (context.composition.length <= 0 || !context.composition.preedit) {
++        return 0;
++    }
++    const int length = context.composition.length;
++    const int selStart = std::clamp(context.composition.sel_start, 0, length);
++    const auto *text =
++        reinterpret_cast<const unsigned char *>(context.composition.preedit);
++    size_t count = 0;
++    for (int i = selStart; i < length;) {
++        const unsigned char c = text[i];
++        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
++            (c >= '2' && c <= '9')) {
++            ++count;
++            ++i;
++        } else if (c == 0xC3 && i + 1 < length &&
++                   (text[i + 1] == 0xBC || text[i + 1] == 0x9C)) {
++            // UTF-8 ü / Ü mapped from 'v' by preedit_format.
++            ++count;
++            i += 2;
++        } else {
++            ++i;
++        }
++    }
++    return count;
++}
++
++size_t findUnconfirmedRawStart(const std::string &raw,
++                               const RimeContext &context) {
++    size_t needed = countUnconfirmedCodeChars(context);
++    if (needed == 0) {
++        return raw.size();
++    }
++    size_t pos = raw.size();
++    while (pos > 0 && needed > 0) {
++        --pos;
++        if (raw[pos] != '\'') {
++            --needed;
++        }
++    }
++    return pos;
++}
++
  } // namespace
  
 -RimeState::RimeState(RimeEngine *engine, InputContext &ic)
@@ -282,17 +368,195 @@ index 3f71019..2d07073 100644
          auto [sessionHolder, isNewSession] =
              engine_->sessionPool().requestSession(&ic_);
          session_ = sessionHolder;
-@@ -75,7 +91,7 @@ RimeSessionId RimeState::session(bool requestNewSession) {
+@@ -75,11 +175,139 @@ RimeSessionId RimeState::session(bool requestNewSession) {
  }
  
  void RimeState::clear() {
 -    if (auto session = this->session()) {
++    pendingNineKeySyllable_.clear();
 +    if (auto session = this->session(!nineKey_)) {
          engine_->api()->clear_composition(session);
      }
  }
+ 
++void RimeState::lockNineKeySyllable(InputContext *ic,
++                                    const std::string &syllable) {
++    if (!nineKey_ || syllable.empty()) {
++        return;
++    }
++    auto *api = engine_->api();
++    if (api->is_maintenance_mode()) {
++        return;
++    }
++    auto session = this->session(false);
++    if (!session) {
++        return;
++    }
++    const char *rawPtr = api->get_input(session);
++    if (!rawPtr || !rawPtr[0]) {
++        return;
++    }
++    std::string raw(rawPtr);
++    RIME_STRUCT(RimeContext, context);
++    if (!api->get_context(session, &context)) {
++        return;
++    }
++    const size_t unconfirmedStart = findUnconfirmedRawStart(raw, context);
++    api->free_context(&context);
++
++    size_t digitStart = unconfirmedStart;
++    while (digitStart < raw.size() &&
++           ((raw[digitStart] >= 'a' && raw[digitStart] <= 'z') ||
++            raw[digitStart] == '\'')) {
++        ++digitStart;
++    }
++    if (digitStart >= raw.size()) {
++        return;
++    }
++    size_t cursor = digitStart;
++    for (char ch : syllable) {
++        const char expectedDigit = nineKeyDigitForLetter(ch);
++        if (!expectedDigit) {
++            return;
++        }
++        while (cursor < raw.size() && raw[cursor] == '\'') {
++            ++cursor;
++        }
++        if (cursor >= raw.size() || raw[cursor] != expectedDigit) {
++            return;
++        }
++        ++cursor;
++    }
++    if (cursor < raw.size() && raw[cursor] == '\'') {
++        ++cursor;
++    }
++    std::string updated;
++    updated.reserve(raw.size() + 2);
++    updated.append(raw, 0, digitStart);
++    updated.append(syllable);
++    updated.push_back('\'');
++    updated.append(raw, cursor, std::string::npos);
++    api->set_input(session, updated.c_str());
++    updateUI(ic, false);
++}
++
++void RimeState::unlockLastNineKeySyllable(InputContext *ic) {
++    if (!nineKey_) {
++        return;
++    }
++    auto *api = engine_->api();
++    if (api->is_maintenance_mode()) {
++        return;
++    }
++    auto session = this->session(false);
++    if (!session) {
++        return;
++    }
++    const char *rawPtr = api->get_input(session);
++    if (!rawPtr || !rawPtr[0]) {
++        return;
++    }
++    std::string raw(rawPtr);
++    RIME_STRUCT(RimeContext, context);
++    if (!api->get_context(session, &context)) {
++        return;
++    }
++    const size_t unconfirmedStart = findUnconfirmedRawStart(raw, context);
++    api->free_context(&context);
++
++    size_t digitStart = unconfirmedStart;
++    while (digitStart < raw.size() &&
++           ((raw[digitStart] >= 'a' && raw[digitStart] <= 'z') ||
++            raw[digitStart] == '\'')) {
++        ++digitStart;
++    }
++    if (digitStart <= unconfirmedStart) {
++        return;
++    }
++    size_t segEnd = digitStart;
++    while (segEnd > unconfirmedStart && raw[segEnd - 1] == '\'') {
++        --segEnd;
++    }
++    if (segEnd <= unconfirmedStart) {
++        return;
++    }
++    size_t segStart = segEnd;
++    while (segStart > unconfirmedStart && raw[segStart - 1] >= 'a' &&
++           raw[segStart - 1] <= 'z') {
++        --segStart;
++    }
++    if (segStart == segEnd) {
++        return;
++    }
++    std::string digits;
++    digits.reserve(segEnd - segStart);
++    for (size_t i = segStart; i < segEnd; ++i) {
++        const char digit = nineKeyDigitForLetter(raw[i]);
++        if (!digit) {
++            return;
++        }
++        digits.push_back(digit);
++    }
++    std::string updated;
++    updated.reserve(raw.size());
++    updated.append(raw, 0, segStart);
++    updated.append(digits);
++    updated.append(raw, digitStart, std::string::npos);
++    api->set_input(session, updated.c_str());
++    updateUI(ic, false);
++}
++
+ void RimeState::activate() { maybeSyncProgramNameToSession(); }
+ 
+ std::string RimeState::subMode() {
+@@ -156,6 +384,33 @@ void RimeState::selectSchema(const std::string &schema) {
+ void RimeState::keyEvent(KeyEvent &event) {
+     changedOptions_.clear();
+     auto *ic = event.inputContext();
++    if (nineKey_) {
++        if (event.rawKey().states().test(KeyState::Super)) {
++            event.filterAndAccept();
++            if (!event.isRelease()) {
++                const auto sym = event.rawKey().sym();
++                if (sym >= 'a' && sym <= 'z') {
++                    if (pendingNineKeySyllable_.size() < 8) {
++                        pendingNineKeySyllable_.push_back(
++                            static_cast<char>(sym));
++                    }
++                } else if (sym == '\'') {
++                    std::string syllable = std::move(pendingNineKeySyllable_);
++                    pendingNineKeySyllable_.clear();
++                    lockNineKeySyllable(ic, syllable);
++                } else if (sym == FcitxKey_BackSpace) {
++                    pendingNineKeySyllable_.clear();
++                    unlockLastNineKeySyllable(ic);
++                } else {
++                    pendingNineKeySyllable_.clear();
++                }
++            }
++            return;
++        }
++        if (!event.isRelease()) {
++            pendingNineKeySyllable_.clear();
++        }
++    }
+     // For key-release, composeResult will always be empty string, which feed
+     // into engine directly.
+     std::string composeResult;
+@@ -437,7 +692,10 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
+     }
+ }
+ 
+-void RimeState::release() { session_.reset(); }
++void RimeState::release() {
++    pendingNineKeySyllable_.clear();
++    session_.reset();
++}
+ 
+ void RimeState::commitInput(InputContext *ic) {
+     if (auto *api = engine_->api()) {
 diff --git a/src/rimestate.h b/src/rimestate.h
-index 4c6b2f6..040b2bd 100644
+index 4c6b2f6..e7c3a0e 100644
 --- a/src/rimestate.h
 +++ b/src/rimestate.h
 @@ -26,7 +26,7 @@ class RimeEngine;
@@ -304,11 +568,19 @@ index 4c6b2f6..040b2bd 100644
  
      virtual ~RimeState();
  
-@@ -64,6 +64,7 @@ private:
+@@ -59,11 +59,15 @@ public:
+ 
+ private:
+     void maybeSyncProgramNameToSession();
++    void lockNineKeySyllable(InputContext *ic, const std::string &syllable);
++    void unlockLastNineKeySyllable(InputContext *ic);
+     std::vector<std::string> snapshotOptions(const std::string &schema);
+ 
      std::string lastMode_;
      RimeEngine *engine_;
      InputContext &ic_;
 +    const bool nineKey_;
++    std::string pendingNineKeySyllable_;
      std::shared_ptr<RimeSessionHolder> session_;
  
      std::string savedCurrentSchema_;

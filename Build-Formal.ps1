@@ -1,10 +1,12 @@
 param(
     [string]$BuildDirectory = 'D:\haoke-build\fcitx5-source-20261106',
-    [string]$Version = '0.1.3-haoke.3',
+    [string]$Version = '0.1.3-haoke.4',
+    [int]$VersionCode = 11304,
     [string]$Identity = "$env:LOCALAPPDATA\Haoke\AndroidSigning\fcitx5-haoke-release\signing-identity.json",
     [bool]$UpdatesEnabled = $true,
     [switch]$Unsigned,
     [switch]$SkipTests,
+    [int]$MaxNativeJobs = 0,
     [string]$SignedOutput = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -26,6 +28,7 @@ if ($LASTEXITCODE -ge 8) { throw "Source copy failed: $LASTEXITCODE" }
 $env:JAVA_HOME = $jbr
 $env:ANDROID_HOME = $sdk
 $env:ECM_DIR = "$hostTools/share/ECM/cmake"
+$env:GETTEXTDATADIR = "$hostTools\share\gettext"
 $env:PATH = "$jbr\bin;$hostTools\bin;$env:PATH"
 Push-Location $BuildDirectory
 try {
@@ -33,7 +36,21 @@ try {
     # identity checks remain mandatory. Ordinary builds retain the existing checks.
     $buildTasks = @(':app:assembleRelease')
     if (-not $SkipTests) { $buildTasks = @(':app:testDebugUnitTest', ':app:assembleRelease', ':app:lintRelease') }
-    & .\gradlew.bat @buildTasks '-PbuildABI=armeabi-v7a,arm64-v8a,x86,x86_64' '-PbuildUniversalApk=true' '-PcmakeVersion=3.22.1' '-PbuildTools=36.0.0' "-PbuildVersionName=$Version" "-PhaokeCertificateSha256=$CertificateSha256" "-PhaokeUpdatesEnabled=$($UpdatesEnabled.ToString().ToLowerInvariant())" --console=plain
+    $gradleProps = @(
+        '-PbuildABI=armeabi-v7a,arm64-v8a,x86,x86_64',
+        '-PbuildUniversalApk=true',
+        '-PcmakeVersion=3.22.1',
+        '-PbuildTools=36.0.0',
+        "-PbuildVersionName=$Version",
+        "-PhaokeCertificateSha256=$CertificateSha256",
+        "-PhaokeUpdatesEnabled=$($UpdatesEnabled.ToString().ToLowerInvariant())"
+    )
+    if (-not (Test-Path -LiteralPath "$sdk\ndk\28.0.13004108")) {
+        $fallbackNdk = Get-ChildItem -LiteralPath "$sdk\ndk" -Directory -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -First 1
+        if ($fallbackNdk) { $gradleProps += "-PndkVersion=$($fallbackNdk.Name)" }
+    }
+    if ($MaxNativeJobs -gt 0) { $gradleProps += "-PmaxNativeJobs=$MaxNativeJobs" }
+    & .\gradlew.bat @buildTasks @gradleProps --console=plain
     if ($LASTEXITCODE -ne 0) { throw "Formal preparation/check failed: $LASTEXITCODE" }
     if ($Unsigned) {
         Write-Output 'UNSIGNED preparation only; not a formal distributable.'
@@ -43,7 +60,7 @@ try {
         if ($universal.Count -ne 1) { throw 'Expected exactly one universal release APK.' }
         $inputApk = Join-Path "$BuildDirectory\app\build\outputs\apk\release" $universal[0].outputFile
         $outputApk = if ($SignedOutput) { $SignedOutput } else { "$BuildDirectory\app\build\outputs\apk\release\fcitx5-android-$Version-universal-signed.apk" }
-        & python "$PSScriptRoot\tools\sign_release.py" --identity $Identity --input $inputApk --output $outputApk --sdk $sdk --java-home $jbr --version $Version
+        & python "$PSScriptRoot\tools\sign_release.py" --identity $Identity --input $inputApk --output $outputApk --sdk $sdk --java-home $jbr --version $Version --version-code $VersionCode
         if ($LASTEXITCODE -ne 0) { throw 'Formal signing/identity verification failed.' }
         Write-Output "Verified signed formal APK: $outputApk"
     }

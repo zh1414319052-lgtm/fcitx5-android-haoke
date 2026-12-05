@@ -14,7 +14,7 @@
   <string name="ui_setup_step_select">2  选择输入法</string>
   <string name="ui_about_attribution">Fcitx5 for Android Contributors</string>
   <string name="ui_plugin_empty_note">已内置的语言和链接净化，可在“语言与扩展”中管理。</string>
-  <string name="ui_im_list_hint">拖动调整顺序，点击设置配置输入法。</string>
+  <string name="ui_im_list_hint">拖动调整顺序，点击 ＋ 可添加“九宫格拼音”等方案。</string>
   <string name="ui_edit_item">编辑条目</string>
   <string name="ui_configure_item">配置条目</string>
   <string name="ui_reorder_item">拖动调整顺序</string>
@@ -22,4 +22,20 @@
   <string name="ui_external_plugins">外部插件</string>
   <string name="ui_empty_list">暂无条目</string>
   <string name="ui_empty_table">暂无自定义码表，点击 + 从文件导入。</string>
+  <string name="nine_key_split">分词</string>
+  <string name="nine_key_clear">清空</string>
+  <string name="nine_key_reset">重输</string>
+  <string name="nine_key_phrase">短语</string>
+  <string name="nine_key_unlock_syllable">取消锁定音节 %1$s</string>
+  <string name="clear_input_field">清空输入框</string>
+  <string name="cleared_tap_to_undo">已清空 · 点此撤回</string>
+  <string name="quickphrase_panel_title">快捷短语</string>
+  <string name="quickphrase_type_trigger">按键输入短语触发词</string>
+  <string name="quickphrase_manage">管理短语</string>
+  <string name="quickphrase_panel_empty">暂无已启用的快捷短语，可点击下方按钮添加常用语</string>
+  <string name="auto_layout_mode">折叠屏/大屏自动切换 9/26 键</string>
+  <string name="auto_layout_mode_off">关闭</string>
+  <string name="auto_layout_mode_width">窄屏九键 / 展开大屏 26 键</string>
+  <string name="auto_layout_mode_orientation">竖屏九键 / 横屏 26 键</string>
+  <string name="auto_layout_wide_threshold">大屏切换宽度阈值</string>
 </resources>

@@ -14,7 +14,7 @@
   <string name="ui_setup_step_select">2  Choose keyboard</string>
   <string name="ui_about_attribution">Fcitx5 for Android Contributors</string>
   <string name="ui_plugin_empty_note">Bundled languages and link cleaning are managed in Language &amp; extensions.</string>
-  <string name="ui_im_list_hint">Drag to reorder. Use settings to configure an input method.</string>
+  <string name="ui_im_list_hint">Drag to reorder. Tap + to add 9-key Pinyin or other input methods.</string>
   <string name="ui_edit_item">Edit item</string>
   <string name="ui_configure_item">Configure item</string>
   <string name="ui_reorder_item">Drag to reorder</string>
@@ -22,4 +22,20 @@
   <string name="ui_external_plugins">External plugins</string>
   <string name="ui_empty_list">No items yet</string>
   <string name="ui_empty_table">No custom tables yet. Use + to import a file.</string>
+  <string name="nine_key_split">Split</string>
+  <string name="nine_key_clear">Clear</string>
+  <string name="nine_key_reset">Reset</string>
+  <string name="nine_key_phrase">Phrases</string>
+  <string name="nine_key_unlock_syllable">Unlock syllable %1$s</string>
+  <string name="clear_input_field">Clear input</string>
+  <string name="cleared_tap_to_undo">Cleared · Tap to undo</string>
+  <string name="quickphrase_panel_title">Quick phrases</string>
+  <string name="quickphrase_type_trigger">Type trigger word</string>
+  <string name="quickphrase_manage">Manage phrases</string>
+  <string name="quickphrase_panel_empty">No enabled quick phrases yet. Add your own below.</string>
+  <string name="auto_layout_mode">Auto-switch 9-key / 26-key</string>
+  <string name="auto_layout_mode_off">Off</string>
+  <string name="auto_layout_mode_width">9-key narrow / 26-key wide</string>
+  <string name="auto_layout_mode_orientation">9-key portrait / 26-key landscape</string>
+  <string name="auto_layout_wide_threshold">Wide-screen width threshold</string>
 </resources>

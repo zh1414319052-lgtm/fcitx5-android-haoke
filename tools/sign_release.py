@@ -54,6 +54,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('identity', 'input', 'output', 'sdk', 'java-home', 'version'):
         p.add_argument('--' + name, required=True)
+    p.add_argument('--version-code', type=int, default=11304)
     args = p.parse_args()
     meta = json.loads(outside(args.identity).read_text(encoding='utf-8-sig'))
     if meta['applicationId'] != APP_ID or meta['certificateSha256'] != CERT:
@@ -79,7 +80,7 @@ def main():
     if hashlib.sha256(public).hexdigest() != CERT:
         raise RuntimeError('Actual key certificate differs from established release identity.')
     badging = run([tools/'aapt2.exe', 'dump', 'badging', incoming])
-    for expected in (f"name='{APP_ID}'", "versionCode='11303'", f"versionName='{args.version}'", "minSdkVersion:'23'"):
+    for expected in (f"name='{APP_ID}'", f"versionCode='{args.version_code}'", f"versionName='{args.version}'", "minSdkVersion:'23'"):
         if expected not in badging:
             raise RuntimeError('Unsigned APK identity/version mismatch: ' + expected)
     if re.search(r'^application-debuggable', badging, re.M):
@@ -95,7 +96,7 @@ def main():
     with output.open('rb') as file:
         digest = hashlib.file_digest(file, 'sha256').hexdigest()
     print(json.dumps({'signedApk': str(output), 'applicationId': APP_ID, 'versionName': args.version,
-                      'versionCode': 11303, 'bytes': output.stat().st_size, 'sha256': digest, 'certificateSha256': CERT}))
+                      'versionCode': args.version_code, 'bytes': output.stat().st_size, 'sha256': digest, 'certificateSha256': CERT}))
 
 if __name__ == '__main__':
     main()

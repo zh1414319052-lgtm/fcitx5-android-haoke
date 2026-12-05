@@ -16,6 +16,7 @@ import org.fcitx.fcitx5.android.input.candidates.expanded.ExpandedCandidateStyle
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesMode
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesOrientation
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateMode
+import org.fcitx.fcitx5.android.input.keyboard.AutoLayoutMode
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase
 import org.fcitx.fcitx5.android.input.keyboard.LangSwitchBehavior
 import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
@@ -185,6 +186,21 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "lang_switch_key_behavior",
             LangSwitchBehavior.Enumerate
         ) { showLangSwitchKey.getValue() }
+
+        val autoLayoutMode = enumList(
+            R.string.auto_layout_mode,
+            "auto_layout_mode",
+            AutoLayoutMode.Off
+        )
+        val autoLayoutWideThresholdDp = int(
+            R.string.auto_layout_wide_threshold,
+            "auto_layout_wide_threshold",
+            560,
+            400,
+            840,
+            "dp",
+            20
+        ) { autoLayoutMode.getValue() == AutoLayoutMode.WidthBased }
 
         val keyboardHeightPercent: ManagedPreference.PInt
         val keyboardHeightPercentLandscape: ManagedPreference.PInt
