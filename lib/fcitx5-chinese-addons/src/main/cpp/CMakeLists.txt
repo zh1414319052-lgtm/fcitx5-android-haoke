@@ -51,6 +51,20 @@ option(USE_WEBKIT "" OFF)
 option(ENABLE_CLOUDPINYIN "" OFF)
 # prefer OpenCC_DIR rather than fcitx5-chinese-addons/cmake/FindOpenCC.cmake
 set(CMAKE_FIND_PACKAGE_PREFER_CONFIG ON)
-add_subdirectory(fcitx5-chinese-addons)
+
+find_package(Git REQUIRED)
+set(haoke_table_patch "${CMAKE_CURRENT_SOURCE_DIR}/haoke-table-single-char-first.patch")
+set(haoke_chinese_addons_source "${CMAKE_CURRENT_BINARY_DIR}/fcitx5-chinese-addons-source")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${haoke_table_patch}")
+file(REMOVE_RECURSE "${haoke_chinese_addons_source}")
+file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/fcitx5-chinese-addons/" DESTINATION "${haoke_chinese_addons_source}"
+        PATTERN ".git" EXCLUDE)
+execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}"
+                "${GIT_EXECUTABLE}" apply --ignore-space-change "${haoke_table_patch}"
+        WORKING_DIRECTORY "${haoke_chinese_addons_source}"
+        COMMAND_ERROR_IS_FATAL ANY
+)
+add_subdirectory("${haoke_chinese_addons_source}" fcitx5-chinese-addons)
 # rename to include executable in apk
 set_target_properties(scel2org5 PROPERTIES OUTPUT_NAME libscel2org5.so)

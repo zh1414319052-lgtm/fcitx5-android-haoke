@@ -21,12 +21,16 @@ class GridExpandedCandidateWindow :
     BaseExpandedCandidateWindow<GridExpandedCandidateWindow>() {
 
     private val gridSpanCount by lazy {
-        AppPrefs.getInstance().keyboard.run {
-            if (context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT)
-                expandedCandidateGridSpanCount
-            else
-                expandedCandidateGridSpanCountLandscape
-        }.getValue()
+        val prefs = AppPrefs.getInstance().keyboard
+        val configured = if (context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT)
+            prefs.expandedCandidateGridSpanCount.getValue()
+        else
+            prefs.expandedCandidateGridSpanCountLandscape.getValue()
+        org.fcitx.fcitx5.android.input.keyboard.TabletLayoutPolicy.candidateGridSpanCount(
+            configuredSpan = configured,
+            screenWidthDp = context.resources.configuration.screenWidthDp,
+            mode = prefs.tabletKeyboardLayout.getValue()
+        )
     }
 
     override val adapter by lazy {

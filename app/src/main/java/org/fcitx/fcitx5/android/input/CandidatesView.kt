@@ -164,9 +164,9 @@ class CandidatesView(
         val selfHeight = h.toFloat()
         val tX: Float = if (layoutDirection == LAYOUT_DIRECTION_RTL) {
             val rtlOffset = parentWidth - horizontal
-            if (rtlOffset + selfWidth > parentWidth) selfWidth - parentWidth else -rtlOffset
+            if (rtlOffset + selfWidth > parentWidth) (selfWidth - parentWidth).coerceAtMost(0f) else -rtlOffset
         } else {
-            if (horizontal + selfWidth > parentWidth) parentWidth - selfWidth else horizontal
+            if (horizontal + selfWidth > parentWidth) (parentWidth - selfWidth).coerceAtLeast(0f) else horizontal.coerceAtLeast(0f)
         }
         val bottomLimit = parentHeight - bottomInsets
         val bottomSpace = bottomLimit - bottom

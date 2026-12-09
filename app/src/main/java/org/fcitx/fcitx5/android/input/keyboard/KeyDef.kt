@@ -98,6 +98,10 @@ open class KeyDef(
             margin: Boolean = true,
             viewId: Int = -1
         ) : Text(lettersText, 16f, Typeface.BOLD, percentWidth, variant, border, margin, viewId)
+
+        class Spacer(
+            percentWidth: Float
+        ) : Appearance(percentWidth, Variant.Normal, Border.Off, false, -1, InputFeedbacks.SoundEffect.Standard)
     }
 
     sealed class Behavior {

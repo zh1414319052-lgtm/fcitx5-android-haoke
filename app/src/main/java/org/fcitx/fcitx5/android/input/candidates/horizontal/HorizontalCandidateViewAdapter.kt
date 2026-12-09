@@ -19,29 +19,44 @@ import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.wrapContent
 import splitties.views.setPaddingDp
 
-open class HorizontalCandidateViewAdapter(val theme: Theme) :
-    RecyclerView.Adapter<CandidateViewHolder>() {
+open class HorizontalCandidateViewAdapter(
+    val theme: Theme,
+    private val useFlexboxLayoutParams: Boolean = true
+) : RecyclerView.Adapter<CandidateViewHolder>() {
 
     init {
         setHasStableIds(true)
     }
 
-    var candidates: Array<CandidateWord> = arrayOf()
-        private set
+    private val items = mutableListOf<CandidateWord>()
+
+    val candidates: Array<CandidateWord>
+        get() = items.toTypedArray()
 
     var total = -1
         private set
 
     @SuppressLint("NotifyDataSetChanged")
     fun updateCandidates(data: Array<CandidateWord>, total: Int) {
-        this.candidates = data
+        items.clear()
+        items.addAll(data)
         this.total = total
         notifyDataSetChanged()
     }
 
-    override fun getItemCount() = candidates.size
+    fun appendCandidates(more: Array<CandidateWord>) {
+        if (more.isEmpty()) return
+        val start = items.size
+        items.addAll(more)
+        notifyItemRangeInserted(start, more.size)
+    }
 
-    override fun getItemId(position: Int) = candidates.getOrNull(position).hashCode().toLong()
+    override fun getItemCount() = items.size
+
+    override fun getItemId(position: Int): Long {
+        val wordHash = items.getOrNull(position)?.hashCode()?.toLong() ?: 0L
+        return (position.toLong() shl 32) or (wordHash and 0xffffffffL)
+    }
 
     @CallSuper
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CandidateViewHolder {
@@ -49,14 +64,18 @@ open class HorizontalCandidateViewAdapter(val theme: Theme) :
         ui.root.apply {
             minimumWidth = dp(40)
             setPaddingDp(10, 0, 10, 0)
-            layoutParams = FlexboxLayoutManager.LayoutParams(wrapContent, matchParent)
+            layoutParams = if (useFlexboxLayoutParams) {
+                FlexboxLayoutManager.LayoutParams(wrapContent, matchParent)
+            } else {
+                RecyclerView.LayoutParams(wrapContent, matchParent)
+            }
         }
         return CandidateViewHolder(ui)
     }
 
     @CallSuper
     override fun onBindViewHolder(holder: CandidateViewHolder, position: Int) {
-        holder.update(position, candidates[position])
+        holder.update(position, items[position])
     }
 
     @CallSuper

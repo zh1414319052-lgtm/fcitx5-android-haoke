@@ -155,6 +155,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private val recreateInputViewPrefs: Array<ManagedPreference<*>> = arrayOf(
         prefs.keyboard.expandKeypressArea,
+        prefs.keyboard.horizontalCandidateScrollable,
         prefs.advanced.disableAnimation,
         prefs.advanced.ignoreSystemWindowInsets,
     )
@@ -673,6 +674,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         org.fcitx.fcitx5.android.utils.UiLanguage.refresh(this)
         lastKnownConfig = newConfig
         evaluateAutoLayout(newConfig)
+        inputView?.onScreenConfigChanged()
     }
 
     override fun onWindowShown() {

@@ -62,6 +62,8 @@ import org.fcitx.fcitx5.android.input.editing.TextEditingWindow
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
+import org.fcitx.fcitx5.android.input.keyboard.TabletLayoutMode
+import org.fcitx.fcitx5.android.input.keyboard.TabletLayoutPolicy
 import org.fcitx.fcitx5.android.input.popup.PopupComponent
 import org.fcitx.fcitx5.android.input.quickphrase.QuickPhraseWindow
 import org.fcitx.fcitx5.android.input.status.StatusAreaWindow
@@ -313,6 +315,32 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 clearInputButton.setOnClickListener {
                     service.clearCurrentInputField()
                 }
+                tabletLayoutButton.setOnClickListener {
+                    val pref = prefs.keyboard.tabletKeyboardLayout
+                    val next = TabletLayoutPolicy.nextQuickMode(pref.getValue())
+                    pref.setValue(next)
+                    android.widget.Toast.makeText(
+                        service,
+                        context.getString(R.string.tablet_layout_switched_toast, context.getString(next.stringRes)),
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+                tabletLayoutButton.setOnLongClickListener {
+                    val mode = prefs.keyboard.tabletKeyboardLayout.getValue()
+                    if (mode == TabletLayoutMode.Compact) {
+                        val dockPref = prefs.keyboard.tabletCompactDock
+                        val nextDock = TabletLayoutPolicy.nextDockPosition(dockPref.getValue())
+                        dockPref.setValue(nextDock)
+                        android.widget.Toast.makeText(
+                            service,
+                            context.getString(R.string.tablet_dock_switched_toast, context.getString(nextDock.stringRes)),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        true
+                    } else {
+                        false
+                    }
+                }
                 moreButton.setOnClickListener {
                     windowManager.attachWindow(StatusAreaWindow())
                 }
@@ -443,6 +471,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         ClipboardManager.addOnUpdateListener(onClipboardUpdateListener)
         clipboardSuggestion.registerOnChangeListener(onClipboardSuggestionUpdateListener)
         clipboardItemTimeout.registerOnChangeListener(onClipboardTimeoutUpdateListener)
+    }
+
+    fun updateTabletLayoutButtonVisibility(visible: Boolean) {
+        idleUi.buttonsUi.tabletLayoutButton.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
     fun showUndoClearBanner() {

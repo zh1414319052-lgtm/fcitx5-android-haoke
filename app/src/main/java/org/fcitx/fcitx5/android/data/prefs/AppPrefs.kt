@@ -21,6 +21,8 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase
 import org.fcitx.fcitx5.android.input.keyboard.LangSwitchBehavior
 import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
 import org.fcitx.fcitx5.android.input.keyboard.SwipeSymbolDirection
+import org.fcitx.fcitx5.android.input.keyboard.TabletCompactDock
+import org.fcitx.fcitx5.android.input.keyboard.TabletLayoutMode
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.EmojiModifier
 import org.fcitx.fcitx5.android.utils.DeviceUtil
@@ -202,6 +204,17 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             20
         ) { autoLayoutMode.getValue() == AutoLayoutMode.WidthBased }
 
+        val tabletKeyboardLayout = enumList(
+            R.string.tablet_layout_mode,
+            "tablet_keyboard_layout",
+            TabletLayoutMode.Auto
+        )
+        val tabletCompactDock = enumList(
+            R.string.tablet_dock_position,
+            "tablet_compact_dock",
+            TabletCompactDock.Center
+        ) { tabletKeyboardLayout.getValue() == TabletLayoutMode.Compact }
+
         val keyboardHeightPercent: ManagedPreference.PInt
         val keyboardHeightPercentLandscape: ManagedPreference.PInt
 
@@ -262,6 +275,11 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             keyboardBottomPaddingLandscape = secondary
         }
 
+        val horizontalCandidateScrollable = switch(
+            R.string.horizontal_candidate_scrollable,
+            "horizontal_candidate_scrollable",
+            true
+        )
         val horizontalCandidateStyle = enumList(
             R.string.horizontal_candidate_style,
             "horizontal_candidate_style",

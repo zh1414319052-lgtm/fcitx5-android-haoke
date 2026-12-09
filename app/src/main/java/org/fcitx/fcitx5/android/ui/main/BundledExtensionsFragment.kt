@@ -65,15 +65,32 @@ class BundledExtensionsFragment : Fragment() {
             id = R.id.bundled_extensions_scroll
             setBackgroundColor(Color.parseColor(if (dark) "#101C2E" else "#F7F9FC"))
             clipToPadding = false
+            var navBottom = 0
+            fun updateResponsivePadding() {
+                val widthPx = if (width > 0) width else resources.displayMetrics.widthPixels
+                val side = org.fcitx.fcitx5.android.input.keyboard.TabletLayoutPolicy.contentHorizontalPaddingPx(
+                    availableWidthPx = widthPx,
+                    density = resources.displayMetrics.density
+                )
+                content.setPadding(side, dp(16), side, dp(20))
+                setPadding(0, 0, 0, navBottom)
+            }
             ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-                setPadding(0, 0, 0, insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom)
+                navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+                updateResponsivePadding()
                 insets
+            }
+            addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                if ((right - left) != (oldRight - oldLeft)) {
+                    updateResponsivePadding()
+                }
             }
             content = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16), dp(16), dp(16), dp(20))
             }
             addView(content, ViewGroup.LayoutParams(-1, -2))
+            updateResponsivePadding()
             buildContent()
         }
     }

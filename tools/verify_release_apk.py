@@ -14,8 +14,8 @@ import zipfile
 parser = argparse.ArgumentParser(description='Verify actual formal product APK.')
 parser.add_argument('apk', type=Path)
 parser.add_argument('out', nargs='?', type=Path, default=None)
-parser.add_argument('--version', default='0.1.3-haoke.4')
-parser.add_argument('--version-code', type=int, default=11304)
+parser.add_argument('--version', default='0.1.3-haoke.5')
+parser.add_argument('--version-code', type=int, default=11305)
 args = parser.parse_args()
 
 apk = args.apk

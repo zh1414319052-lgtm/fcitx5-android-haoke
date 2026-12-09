@@ -28,11 +28,12 @@ class TextKeyboard private constructor(
     context: Context,
     theme: Theme,
     val languageLayout: LanguageLayout,
+    val splitLayout: Boolean,
     private val nineKeySidebar: NineKeySidebarView?
 ) : BaseKeyboard(
     context,
     theme,
-    layoutFor(context, languageLayout),
+    layoutFor(context, languageLayout, splitLayout),
     leftSidebar = nineKeySidebar,
     leftSidebarWidthPercent = if (nineKeySidebar != null) NINE_KEY_SIDEBAR_WIDTH else 0f,
     leftSidebarRowCount = if (nineKeySidebar != null) 3 else 0
@@ -41,11 +42,13 @@ class TextKeyboard private constructor(
     constructor(
         context: Context,
         theme: Theme,
-        languageLayout: LanguageLayout = LanguageLayout.Latin
+        languageLayout: LanguageLayout = LanguageLayout.Latin,
+        splitLayout: Boolean = false
     ) : this(
         context,
         theme,
         languageLayout,
+        splitLayout && languageLayout != LanguageLayout.NineKeyPinyin,
         if (languageLayout == LanguageLayout.NineKeyPinyin) NineKeySidebarView(context, theme) else null
     )
 
@@ -58,19 +61,71 @@ class TextKeyboard private constructor(
         private const val NINE_KEY_COL_WIDTH = 0.22f / NINE_KEY_BODY_WIDTH
         private const val NINE_KEY_ACTION_WIDTH = 0.18f / NINE_KEY_BODY_WIDTH
 
-        private fun layoutFor(context: Context, profile: LanguageLayout): List<List<KeyDef>> {
+        private const val SPLIT_GAP_WIDTH = 0.20f
+
+        private fun layoutFor(
+            context: Context,
+            profile: LanguageLayout,
+            split: Boolean
+        ): List<List<KeyDef>> {
             if (profile == LanguageLayout.NineKeyPinyin) return nineKeyLayout(context)
-            if (!profile.isScript || profile.rows.size == 3) return Layout
-            val rows = profile.rows.map { row ->
-                row.map { c ->
-                    val raw = c.toString()
-                    KeyDef(KeyDef.Appearance.AltText(raw, "", 21f, percentWidth = 1f / row.length),
-                        setOf(KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(raw))),
-                        arrayOf(KeyDef.Popup.Preview(raw), KeyDef.Popup.Keyboard.Preset(raw)))
+            if (!profile.isScript || profile.rows.size == 3) {
+                return if (split) SplitLayout else Layout
+            }
+            if (!split) {
+                val rows = profile.rows.map { row ->
+                    row.map { c ->
+                        val raw = c.toString()
+                        KeyDef(KeyDef.Appearance.AltText(raw, "", 21f, percentWidth = 1f / row.length),
+                            setOf(KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(raw))),
+                            arrayOf(KeyDef.Popup.Preview(raw), KeyDef.Popup.Keyboard.Preset(raw)))
+                    }
+                }
+                return rows + listOf(listOf(CapsKey(), LayoutSwitchKey("?123", percentWidth = 0.15f),
+                    LanguageKey(), SpaceKey(), BackspaceKey(), ReturnKey()))
+            }
+            val splitRows = profile.rows.map { row ->
+                val leftCount = (row.length + 1) / 2
+                val rightCount = row.length - leftCount
+                val halfWidth = (1f - SPLIT_GAP_WIDTH) / 2f
+                val leftKeyWidth = if (leftCount > 0) halfWidth / leftCount else 0f
+                val rightKeyWidth = if (rightCount > 0) halfWidth / rightCount else 0f
+                buildList {
+                    for (i in 0 until leftCount) {
+                        val raw = row[i].toString()
+                        add(
+                            KeyDef(
+                                KeyDef.Appearance.AltText(raw, "", 20f, percentWidth = leftKeyWidth),
+                                setOf(KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(raw))),
+                                arrayOf(KeyDef.Popup.Preview(raw), KeyDef.Popup.Keyboard.Preset(raw))
+                            )
+                        )
+                    }
+                    add(SpacerKey(SPLIT_GAP_WIDTH))
+                    for (i in leftCount until row.length) {
+                        val raw = row[i].toString()
+                        add(
+                            KeyDef(
+                                KeyDef.Appearance.AltText(raw, "", 20f, percentWidth = rightKeyWidth),
+                                setOf(KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(raw))),
+                                arrayOf(KeyDef.Popup.Preview(raw), KeyDef.Popup.Keyboard.Preset(raw))
+                            )
+                        )
+                    }
                 }
             }
-            return rows + listOf(listOf(CapsKey(), LayoutSwitchKey("?123", percentWidth = 0.15f),
-                LanguageKey(), SpaceKey(), BackspaceKey(), ReturnKey()))
+            return splitRows + listOf(
+                listOf(
+                    CapsKey(0.09f),
+                    LayoutSwitchKey("?123", percentWidth = 0.10f),
+                    LanguageKey(0.08f),
+                    SpaceKey(percentWidth = 0.13f),
+                    SpacerKey(SPLIT_GAP_WIDTH),
+                    SpaceKey(percentWidth = 0.16f, viewId = R.id.button_space_right),
+                    BackspaceKey(0.11f),
+                    ReturnKey(0.13f)
+                )
+            )
         }
 
         private fun nineKey(digit: Char, letters: String, previewLabel: String = letters): KeyDef {
@@ -210,6 +265,57 @@ class TextKeyboard private constructor(
                 ReturnKey()
             )
         )
+
+        val SplitLayout: List<List<KeyDef>> = listOf(
+            listOf(
+                AlphabetKey("Q", "1", percentWidth = 0.08f),
+                AlphabetKey("W", "2", percentWidth = 0.08f),
+                AlphabetKey("E", "3", percentWidth = 0.08f),
+                AlphabetKey("R", "4", percentWidth = 0.08f),
+                AlphabetKey("T", "5", percentWidth = 0.08f),
+                SpacerKey(SPLIT_GAP_WIDTH),
+                AlphabetKey("Y", "6", percentWidth = 0.08f),
+                AlphabetKey("U", "7", percentWidth = 0.08f),
+                AlphabetKey("I", "8", percentWidth = 0.08f),
+                AlphabetKey("O", "9", percentWidth = 0.08f),
+                AlphabetKey("P", "0", percentWidth = 0.08f)
+            ),
+            listOf(
+                AlphabetKey("A", "@", percentWidth = 0.08f),
+                AlphabetKey("S", "*", percentWidth = 0.08f),
+                AlphabetKey("D", "+", percentWidth = 0.08f),
+                AlphabetKey("F", "-", percentWidth = 0.08f),
+                AlphabetKey("G", "=", percentWidth = 0.08f),
+                SpacerKey(SPLIT_GAP_WIDTH),
+                AlphabetKey("H", "/", percentWidth = 0.085f),
+                AlphabetKey("J", "#", percentWidth = 0.085f),
+                AlphabetKey("K", "(", percentWidth = 0.085f),
+                AlphabetKey("L", ")", percentWidth = 0.085f),
+                SpacerKey(0.06f)
+            ),
+            listOf(
+                CapsKey(0.09f),
+                AlphabetKey("Z", "'", percentWidth = 0.062f),
+                AlphabetKey("X", ":", percentWidth = 0.062f),
+                AlphabetKey("C", "\"", percentWidth = 0.062f),
+                AlphabetKey("V", "?", percentWidth = 0.062f),
+                AlphabetKey("B", "!", percentWidth = 0.062f),
+                SpacerKey(SPLIT_GAP_WIDTH),
+                AlphabetKey("N", "~", percentWidth = 0.08f),
+                AlphabetKey("M", "\\", percentWidth = 0.08f),
+                CommaKey(0.07f, KeyDef.Appearance.Variant.Alternative),
+                SymbolKey(".", 0.07f, KeyDef.Appearance.Variant.Alternative),
+                BackspaceKey(0.10f)
+            ),
+            listOf(
+                LayoutSwitchKey("?123", "", percentWidth = 0.11f),
+                LanguageKey(0.08f),
+                SpaceKey(percentWidth = 0.21f),
+                SpacerKey(SPLIT_GAP_WIDTH),
+                SpaceKey(percentWidth = 0.24f, viewId = R.id.button_space_right),
+                ReturnKey(0.16f)
+            )
+        )
     }
 
     val caps: ImageKeyView? by lazy { findViewById(R.id.button_caps) }
@@ -217,6 +323,7 @@ class TextKeyboard private constructor(
     val quickphrase: ImageKeyView by lazy { findViewById(R.id.button_quickphrase) }
     val lang: ImageKeyView by lazy { findViewById(R.id.button_lang) }
     val space: TextKeyView by lazy { findViewById(R.id.button_space) }
+    val rightSpace: TextKeyView? by lazy { findViewById(R.id.button_space_right) }
     val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
     private val nineKeyClearButton: TextKeyView? by lazy { findViewById(R.id.button_nine_key_clear) }
     private var nineKeyHasComposing = false
@@ -347,10 +454,12 @@ class TextKeyboard private constructor(
     }
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
-        space.mainText.text = buildString {
+        val label = buildString {
             append(ime.displayName)
             ime.subMode.run { label.ifEmpty { name.ifEmpty { null } } }?.let { append(" ($it)") }
         }
+        space.mainText.text = label
+        rightSpace?.mainText?.text = " "
         if (capsState != CapsState.None) {
             switchCapsState()
         }
@@ -419,6 +528,16 @@ class TextKeyboard private constructor(
 
     private fun updateLangSwitchKey(visible: Boolean) {
         lang.visibility = if (visible) View.VISIBLE else View.GONE
+        if (splitLayout) {
+            val baseSpace = if (languageLayout.isScript && languageLayout.rows.size != 3) 0.13f else 0.21f
+            val targetWidth = if (visible) baseSpace else baseSpace + 0.08f
+            (space.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)?.let { lp ->
+                if (lp.matchConstraintPercentWidth != targetWidth) {
+                    lp.matchConstraintPercentWidth = targetWidth
+                    space.layoutParams = lp
+                }
+            }
+        }
     }
 
     private fun updateAlphabetKeys() {

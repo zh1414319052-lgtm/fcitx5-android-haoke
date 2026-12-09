@@ -167,7 +167,11 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
             if (!keyBorder) {
                 backgroundColor = theme.barColor
             }
-            layoutManager = gridLayoutManager(4)
+            layoutManager = gridLayoutManager(
+                org.fcitx.fcitx5.android.input.keyboard.TabletLayoutPolicy.statusAreaSpanCount(
+                    context.resources.configuration.screenWidthDp
+                )
+            )
             adapter = this@StatusAreaWindow.adapter
         }
     }

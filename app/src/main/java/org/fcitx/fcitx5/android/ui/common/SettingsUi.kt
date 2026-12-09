@@ -87,13 +87,30 @@ object SettingsUi {
     }
 
     fun applyBottomInset(view: View, bottom: Int = 16) {
-        val left = view.paddingLeft
         val top = view.paddingTop
-        val right = view.paddingRight
+        var navBottom = 0
+        fun updatePadding() {
+            val widthPx = if (view.width > 0) view.width else view.resources.displayMetrics.widthPixels
+            val side = org.fcitx.fcitx5.android.input.keyboard.TabletLayoutPolicy.contentHorizontalPaddingPx(
+                availableWidthPx = widthPx,
+                density = view.resources.displayMetrics.density
+            )
+            val targetBottom = navBottom + dp(view.context, bottom)
+            if (view.paddingLeft != side || view.paddingRight != side || view.paddingTop != top || view.paddingBottom != targetBottom) {
+                view.setPadding(side, top, side, targetBottom)
+            }
+        }
         ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
-            view.setPadding(left, top, right, insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom + dp(view.context, bottom))
+            navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            updatePadding()
             insets
         }
+        view.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if ((right - left) != (oldRight - oldLeft)) {
+                updatePadding()
+            }
+        }
+        updatePadding()
         ViewCompat.requestApplyInsets(view)
     }
 

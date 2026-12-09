@@ -49,11 +49,12 @@ find_package(Git REQUIRED)
 set(haoke_rime_patch "${CMAKE_CURRENT_SOURCE_DIR}/haoke-rime-nine-key.patch")
 set(haoke_rime_source "${CMAKE_CURRENT_BINARY_DIR}/fcitx5-rime-source")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${haoke_rime_patch}")
+file(REMOVE_RECURSE "${haoke_rime_source}")
 file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/fcitx5-rime/" DESTINATION "${haoke_rime_source}"
         PATTERN ".git" EXCLUDE)
 execute_process(
         COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}"
-                "${GIT_EXECUTABLE}" apply "${haoke_rime_patch}"
+                "${GIT_EXECUTABLE}" apply --ignore-space-change "${haoke_rime_patch}"
         WORKING_DIRECTORY "${haoke_rime_source}"
         COMMAND_ERROR_IS_FATAL ANY
 )

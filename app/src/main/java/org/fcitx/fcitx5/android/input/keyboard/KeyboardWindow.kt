@@ -75,11 +75,13 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     private val keyboards: HashMap<String, BaseKeyboard> by lazy {
         hashMapOf(
-            TextKeyboard.Name to TextKeyboard(context, theme),
+            TextKeyboard.Name to TextKeyboard(context, theme, splitLayout = splitTextLayoutEnabled),
             NumberKeyboard.Name to NumberKeyboard(context, theme)
         )
     }
     private var currentKeyboardName = ""
+    private var splitTextLayoutEnabled = false
+    var onLayoutGeometryMayHaveChanged: (() -> Unit)? = null
     private val languageLayouts by lazy { LanguageLayoutResolver(context) }
     private var languageLayoutJob: Job? = null
     private var languageLayoutGeneration = 0L
@@ -91,6 +93,28 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private var lastInputPanelPreedit = ""
     private var lastClientPreedit = ""
 
+    val isCompactPreferredLayout: Boolean
+        get() = currentKeyboardName == NumberKeyboard.Name ||
+            (currentKeyboardName == TextKeyboard.Name &&
+                (keyboards[TextKeyboard.Name] as? TextKeyboard)?.languageLayout == LanguageLayout.NineKeyPinyin)
+
+    val isSplitCapableLayout: Boolean
+        get() = currentKeyboardName == TextKeyboard.Name &&
+            (keyboards[TextKeyboard.Name] as? TextKeyboard)?.languageLayout != LanguageLayout.NineKeyPinyin
+
+    fun setSplitTextLayout(enabled: Boolean) {
+        if (splitTextLayoutEnabled == enabled) return
+        splitTextLayoutEnabled = enabled
+        val old = keyboards[TextKeyboard.Name] as? TextKeyboard ?: return
+        val desiredSplit = enabled && old.languageLayout != LanguageLayout.NineKeyPinyin
+        if (old.splitLayout == desiredSplit) return
+        popup.dismissAll()
+        val visible = currentKeyboardName == TextKeyboard.Name
+        if (visible) detachCurrentLayout()
+        keyboards[TextKeyboard.Name] = TextKeyboard(context, theme, old.languageLayout, desiredSplit)
+        if (visible) attachLayout(TextKeyboard.Name)
+        syncNineKeySidebar()
+    }
     private fun syncNineKeySidebar() {
         val effective = lastInputPanelPreedit.ifEmpty { lastClientPreedit }
         (keyboards[TextKeyboard.Name] as? TextKeyboard)?.updateNineKeyState(effective)
@@ -174,6 +198,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                 if (target == currentKeyboardName) return@execute
                 detachCurrentLayout()
                 attachLayout(target)
+                onLayoutGeometryMayHaveChanged?.invoke()
                 if (windowManager.isAttached(this)) {
                     notifyBarLayoutChanged()
                 }
@@ -246,12 +271,14 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private fun replaceTextLayout(ime: InputMethodEntry, layout: LanguageLayout) {
         displayedTextIme = ime.uniqueName
         val old = keyboards[TextKeyboard.Name] as TextKeyboard
-        if (old.languageLayout == layout) return
+        val desiredSplit = splitTextLayoutEnabled && layout != LanguageLayout.NineKeyPinyin
+        if (old.languageLayout == layout && old.splitLayout == desiredSplit) return
         popup.dismissAll()
         val visible = currentKeyboardName == TextKeyboard.Name
         if (visible) detachCurrentLayout()
-        keyboards[TextKeyboard.Name] = TextKeyboard(context, theme, layout)
+        keyboards[TextKeyboard.Name] = TextKeyboard(context, theme, layout, desiredSplit)
         if (visible) attachLayout(TextKeyboard.Name)
+        onLayoutGeometryMayHaveChanged?.invoke()
     }
 
     private fun refreshLanguageLayout() {

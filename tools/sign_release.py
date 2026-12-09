@@ -54,7 +54,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('identity', 'input', 'output', 'sdk', 'java-home', 'version'):
         p.add_argument('--' + name, required=True)
-    p.add_argument('--version-code', type=int, default=11304)
+    p.add_argument('--version-code', type=int, default=11305)
     args = p.parse_args()
     meta = json.loads(outside(args.identity).read_text(encoding='utf-8-sig'))
     if meta['applicationId'] != APP_ID or meta['certificateSha256'] != CERT:

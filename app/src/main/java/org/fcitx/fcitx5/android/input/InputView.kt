@@ -35,6 +35,7 @@ import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase.DisplayMetrics
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase.RealSize
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
+import org.fcitx.fcitx5.android.input.keyboard.TabletLayoutPolicy
 import org.fcitx.fcitx5.android.input.picker.emojiPicker
 import org.fcitx.fcitx5.android.input.picker.emoticonPicker
 import org.fcitx.fcitx5.android.input.picker.symbolPicker
@@ -140,6 +141,8 @@ class InputView(
     private val keyboardSidePaddingLandscape = keyboardPrefs.keyboardSidePaddingLandscape
     private val keyboardBottomPadding = keyboardPrefs.keyboardBottomPadding
     private val keyboardBottomPaddingLandscape = keyboardPrefs.keyboardBottomPaddingLandscape
+    private val tabletKeyboardLayout = keyboardPrefs.tabletKeyboardLayout
+    private val tabletCompactDock = keyboardPrefs.tabletCompactDock
 
     private val advancedPrefs = AppPrefs.getInstance().advanced
     private val keyboardHeightPercentBase = advancedPrefs.keyboardHeightPercentBase
@@ -151,39 +154,52 @@ class InputView(
         keyboardSidePaddingLandscape,
         keyboardBottomPadding,
         keyboardBottomPaddingLandscape,
+        tabletKeyboardLayout,
+        tabletCompactDock,
         keyboardHeightPercentBase,
     )
 
-    private val keyboardHeightPx: Int
-        get() {
-            val baseType = keyboardHeightPercentBase.getValue()
-            val base = when (baseType) {
-                DisplayMetrics -> resources.displayMetrics.heightPixels
-                RealSize -> Point().also {
-                    @Suppress("DEPRECATION")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        context.display
-                    } else {
-                        context.windowManager.defaultDisplay
-                    }.getRealSize(it)
-                }.y
-            }
-            val percent = when (resources.configuration.orientation) {
-                Configuration.ORIENTATION_LANDSCAPE -> keyboardHeightPercentLandscape
-                else -> keyboardHeightPercent
-            }.getValue()
-            Timber.d("keyboardHeightPx get(): baseType=${baseType}, base=${base}, percent=${percent}")
-            return base * percent / 100
+    private fun computeKeyboardGeometry(): TabletLayoutPolicy.KeyboardGeometry {
+        val baseType = keyboardHeightPercentBase.getValue()
+        val displayMetrics = resources.displayMetrics
+        val config = resources.configuration
+        val baseHeight = when (baseType) {
+            DisplayMetrics -> displayMetrics.heightPixels
+            RealSize -> Point().also {
+                @Suppress("DEPRECATION")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    context.display
+                } else {
+                    context.windowManager.defaultDisplay
+                }.getRealSize(it)
+            }.y
         }
-
-    private val keyboardSidePaddingPx: Int
-        get() {
-            val value = when (resources.configuration.orientation) {
-                Configuration.ORIENTATION_LANDSCAPE -> keyboardSidePaddingLandscape
-                else -> keyboardSidePadding
-            }.getValue()
-            return dp(value)
-        }
+        val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val percent = (if (landscape) keyboardHeightPercentLandscape else keyboardHeightPercent).getValue()
+        val sidePaddingDp = (if (landscape) keyboardSidePaddingLandscape else keyboardSidePadding).getValue()
+        val availableWidthPx = if (width > 0) width else displayMetrics.widthPixels
+        val geometry = TabletLayoutPolicy.computeGeometry(
+            mode = tabletKeyboardLayout.getValue(),
+            dock = tabletCompactDock.getValue(),
+            screenWidthPx = availableWidthPx,
+            baseHeightPx = baseHeight,
+            density = displayMetrics.density,
+            smallestScreenWidthDp = config.smallestScreenWidthDp,
+            screenWidthDp = config.screenWidthDp,
+            screenHeightDp = config.screenHeightDp,
+            orientation = config.orientation,
+            heightPercent = percent,
+            userSidePaddingDp = sidePaddingDp,
+            isCompactPreferredKeyboard = keyboardWindow.isCompactPreferredLayout,
+            isSplitCapableKeyboard = keyboardWindow.isSplitCapableLayout
+        )
+        Timber.d(
+            "computeKeyboardGeometry: baseType=%s, base=%d, percent=%d, h=%d, l=%d, r=%d, split=%b, large=%b",
+            baseType, baseHeight, percent, geometry.heightPx, geometry.leftPaddingPx,
+            geometry.rightPaddingPx, geometry.useSplitTextLayout, geometry.isLargeScreenActive
+        )
+        return geometry
+    }
 
     private val keyboardBottomPaddingPx: Int
         get() {
@@ -214,6 +230,7 @@ class InputView(
 
         // make sure KeyboardWindow's view has been created before it receives any broadcast
         windowManager.addEssentialWindow(keyboardWindow, createView = true)
+        keyboardWindow.onLayoutGeometryMayHaveChanged = { updateKeyboardSize() }
         windowManager.addEssentialWindow(symbolPicker)
         windowManager.addEssentialWindow(emojiPicker)
         windowManager.addEssentialWindow(emoticonPicker)
@@ -281,14 +298,18 @@ class InputView(
     }
 
     private fun updateKeyboardSize() {
+        val geometry = computeKeyboardGeometry()
+        keyboardWindow.setSplitTextLayout(geometry.useSplitTextLayout)
+        kawaiiBar.updateTabletLayoutButtonVisibility(geometry.isLargeScreenActive)
         windowManager.view.updateLayoutParams {
-            height = keyboardHeightPx
+            height = geometry.heightPx
         }
         bottomPaddingSpace.updateLayoutParams {
             height = keyboardBottomPaddingPx
         }
-        val sidePadding = keyboardSidePaddingPx
-        if (sidePadding == 0) {
+        val leftPad = geometry.leftPaddingPx
+        val rightPad = geometry.rightPaddingPx
+        if (leftPad == 0 && rightPad == 0) {
             // hide side padding space views when unnecessary
             leftPaddingSpace.visibility = GONE
             rightPaddingSpace.visibility = GONE
@@ -299,23 +320,44 @@ class InputView(
                 endOfParent()
             }
         } else {
-            leftPaddingSpace.visibility = VISIBLE
-            rightPaddingSpace.visibility = VISIBLE
+            leftPaddingSpace.visibility = if (leftPad > 0) VISIBLE else GONE
+            rightPaddingSpace.visibility = if (rightPad > 0) VISIBLE else GONE
             leftPaddingSpace.updateLayoutParams {
-                width = sidePadding
+                width = leftPad
             }
             rightPaddingSpace.updateLayoutParams {
-                width = sidePadding
+                width = rightPad
             }
             windowManager.view.updateLayoutParams<LayoutParams> {
-                startToStart = unset
-                endToEnd = unset
-                startToEndOf(leftPaddingSpace)
-                endToStartOf(rightPaddingSpace)
+                if (leftPad > 0) {
+                    startToStart = unset
+                    startToEndOf(leftPaddingSpace)
+                } else {
+                    startToEnd = unset
+                    startOfParent()
+                }
+                if (rightPad > 0) {
+                    endToEnd = unset
+                    endToStartOf(rightPaddingSpace)
+                } else {
+                    endToStart = unset
+                    endOfParent()
+                }
             }
         }
-        preedit.ui.root.setPadding(sidePadding, 0, sidePadding, 0)
-        kawaiiBar.view.setPadding(sidePadding, 0, sidePadding, 0)
+        preedit.ui.root.setPadding(leftPad, 0, rightPad, 0)
+        kawaiiBar.view.setPadding(leftPad, 0, rightPad, 0)
+    }
+
+    fun onScreenConfigChanged() {
+        updateKeyboardSize()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw && w > 0) {
+            post { updateKeyboardSize() }
+        }
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
@@ -368,6 +410,7 @@ class InputView(
             is FcitxEvent.StatusAreaEvent -> {
                 punctuation.updatePunctuationMapping(it.data.actions)
                 broadcaster.onStatusAreaUpdate(it.data.actions)
+                broadcaster.onImeUpdate(it.data.im)
             }
             else -> {}
         }
@@ -391,6 +434,7 @@ class InputView(
     }
 
     override fun onDetachedFromWindow() {
+        keyboardWindow.onLayoutGeometryMayHaveChanged = null
         advancedPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         keyboardPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         // clear DynamicScope, implies that InputView should not be attached again after detached.

@@ -36,6 +36,13 @@
 
     <uses-permission android:name="${applicationId}.permission.PLUGIN" />
 
+    <supports-screens
+        android:anyDensity="true"
+        android:largeScreens="true"
+        android:normalScreens="true"
+        android:smallScreens="true"
+        android:xlargeScreens="true" />
+
     <application
         android:name=".FcitxApplication"
         android:allowBackup="true"
@@ -43,6 +50,7 @@
         android:fullBackupContent="@xml/full_backup_content"
         android:icon="@mipmap/app_icon"
         android:label="@string/app_name"
+        android:resizeableActivity="true"
         android:roundIcon="@mipmap/app_icon_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.FcitxAppTheme"
@@ -59,7 +67,7 @@
             android:parentActivityName=".ui.main.MainActivity" />
         <activity
             android:name=".ui.main.settings.theme.CustomThemeActivity"
-            android:configChanges="orientation|screenSize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:label="@string/edit_theme" />
         <activity

@@ -34,10 +34,10 @@ class FlexboxVerticalDecoration(val drawable: Drawable) : RecyclerView.ItemDecor
     }
 
     override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
-        val layoutManager = parent.layoutManager as FlexboxLayoutManager
+        val layoutManager = parent.layoutManager ?: return
         for (i in 0 until layoutManager.childCount) {
-            val view = parent.getChildAt(i)
-            val lp = view.layoutParams as FlexboxLayoutManager.LayoutParams
+            val view = parent.getChildAt(i) ?: continue
+            val lp = view.layoutParams as? android.view.ViewGroup.MarginLayoutParams ?: continue
             val left: Int
             val right: Int
             when (parent.layoutDirection) {
@@ -46,7 +46,7 @@ class FlexboxVerticalDecoration(val drawable: Drawable) : RecyclerView.ItemDecor
                     right = left + drawable.intrinsicWidth
                 }
                 View.LAYOUT_DIRECTION_RTL -> {
-                    right = view.left + lp.leftMargin
+                    right = view.left - lp.leftMargin
                     left = right - drawable.intrinsicWidth
                 }
                 else -> {

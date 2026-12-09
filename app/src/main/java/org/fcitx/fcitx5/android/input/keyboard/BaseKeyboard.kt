@@ -92,7 +92,7 @@ abstract class BaseKeyboard(
     init {
         isMotionEventSplittingEnabled = true
         keyRows = keyLayout.map { row ->
-            val keyViews = row.map(::createKeyView)
+            val keyViews = row.map(::createRowChildView)
             constraintLayout Row@{
                 var totalWidth = 0f
                 keyViews.forEachIndexed { index, view ->
@@ -121,13 +121,13 @@ abstract class BaseKeyboard(
                 }
                 if (expandKeypressArea && totalWidth < 1f) {
                     val free = (1f - totalWidth) / 2f
-                    keyViews.first().apply {
+                    (keyViews.first() as? KeyView)?.apply {
                         updateLayoutParams<LayoutParams> {
                             matchConstraintPercentWidth += free
                         }
                         layoutMarginLeft = free / (row.first().appearance.percentWidth + free)
                     }
-                    keyViews.last().apply {
+                    (keyViews.last() as? KeyView)?.apply {
                         updateLayoutParams<LayoutParams> {
                             matchConstraintPercentWidth += free
                         }
@@ -164,6 +164,17 @@ abstract class BaseKeyboard(
         spaceSwipeMoveCursor.registerOnChangeListener(spaceSwipeChangeListener)
     }
 
+    private fun createRowChildView(def: KeyDef): View {
+        if (def.appearance is KeyDef.Appearance.Spacer) {
+            return View(context).apply {
+                isClickable = false
+                isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+        }
+        return createKeyView(def)
+    }
+
     private fun createKeyView(def: KeyDef): KeyView {
         return when (def.appearance) {
             is KeyDef.Appearance.NineKey -> NineKeyView(context, theme, def.appearance)
@@ -171,6 +182,7 @@ abstract class BaseKeyboard(
             is KeyDef.Appearance.ImageText -> ImageTextKeyView(context, theme, def.appearance)
             is KeyDef.Appearance.Text -> TextKeyView(context, theme, def.appearance)
             is KeyDef.Appearance.Image -> ImageKeyView(context, theme, def.appearance)
+            is KeyDef.Appearance.Spacer -> throw IllegalStateException("Spacer handled in createRowChildView")
         }.apply {
             soundEffect = when (def) {
                 is SpaceKey -> InputFeedbacks.SoundEffect.SpaceBar

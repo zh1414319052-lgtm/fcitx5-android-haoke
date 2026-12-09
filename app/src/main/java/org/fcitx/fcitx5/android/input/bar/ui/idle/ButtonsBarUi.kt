@@ -52,6 +52,12 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
         contentDescription = ctx.getString(R.string.clear_input_field)
     }
 
+    val tabletLayoutButton = toolButton(R.drawable.ic_tablet_split_keyboard_24).apply {
+        id = R.id.button_tablet_layout
+        contentDescription = ctx.getString(R.string.tablet_layout_quick_switch)
+        visibility = android.view.View.GONE
+    }
+
     val moreButton = toolButton(R.drawable.ic_baseline_more_horiz_24).apply {
         contentDescription = ctx.getString(R.string.status_area)
     }

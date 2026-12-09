@@ -277,6 +277,17 @@ abstract class BaseDynamicListUi<T>(
         layoutManager = verticalLayoutManager()
         clipToPadding = false
         setPadding(ctx.dp(16), ctx.dp(12), ctx.dp(16), ctx.dp(88))
+        addOnLayoutChangeListener { v, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if ((right - left) != (oldRight - oldLeft) && (right - left) > 0) {
+                val side = org.fcitx.fcitx5.android.input.keyboard.TabletLayoutPolicy.contentHorizontalPaddingPx(
+                    availableWidthPx = right - left,
+                    density = v.resources.displayMetrics.density
+                )
+                if (v.paddingLeft != side || v.paddingRight != side) {
+                    v.setPadding(side, v.paddingTop, side, v.paddingBottom)
+                }
+            }
+        }
     }
 
     private val emptyView = SettingsUi.text(ctx, ctx.getText(R.string.ui_empty_list), 16f, true).apply {

@@ -1,0 +1,75 @@
+diff --git a/im/table/ime.h b/im/table/ime.h
+index b3fcd57..0d2444c 100644
+--- a/im/table/ime.h
++++ b/im/table/ime.h
+@@ -166,6 +166,8 @@ FCITX_CONFIGURATION(
+                                   _("Don't sort word shorter than")};
+     Option<bool> sortByCodeLength{this, "SortByCodeLength",
+                                   _("Sort candidate by code length"), true};
++    Option<bool> singleCharFirst{this, "SingleCharFirst",
++                                 _("Single character first"), false};
+     OptionWithAnnotation<OrderPolicy, OrderPolicyI18NAnnotation> orderPolicy{
+         this, "OrderPolicy", _("Order policy")};
+     OptionWithAnnotation<bool, ToolTipAnnotation> useSystemLanguageModel{
+diff --git a/im/table/state.cpp b/im/table/state.cpp
+index 7b7c390..8882589 100644
+--- a/im/table/state.cpp
++++ b/im/table/state.cpp
+@@ -39,6 +39,7 @@
+ #include <libime/table/tablebaseddictionary.h>
+ #include <map>
+ #include <memory>
++#include <numeric>
+ #include <string>
+ #include <string_view>
+ #include <tuple>
+@@ -1314,16 +1315,25 @@ void TableState::updateUI(bool keepOldCursor, bool maybePredict) {
+     auto &inputPanel = ic_->inputPanel();
+     if (!context->userInput().empty()) {
+         auto candidates = context->candidates();
++        std::vector<size_t> order(candidates.size());
++        std::iota(order.begin(), order.end(), 0);
++        if (*config.singleCharFirst && order.size() > 1) {
++            std::stable_partition(
++                order.begin(), order.end(), [&candidates](size_t i) {
++                    return utf8::lengthValidated(candidates[i].toString()) == 1;
++                });
++        }
++        context->setAutoSelectIndex(order.empty() ? 0 : order.front());
+         if (!candidates.empty() && !isComposeTableMode()) {
+             auto candidateList = std::make_unique<CommonCandidateList>();
+-            size_t idx = 0;
+             candidateList->setLayoutHint(*config.candidateLayoutHint);
+             candidateList->setCursorPositionAfterPaging(
+                 CursorPositionAfterPaging::ResetToFirst);
+             candidateList->setSelectionKey(*config.selection);
+             candidateList->setPageSize(*config.pageSize);
+ 
+-            for (const auto &candidate : candidates) {
++            for (size_t idx : order) {
++                const auto &candidate = candidates[idx];
+                 Text text;
+                 Text comment;
+                 text.append(candidate.toString());
+@@ -1343,7 +1353,6 @@ void TableState::updateUI(bool keepOldCursor, bool maybePredict) {
+                 candidateList->append<TableCandidateWord>(
+                     engine_, std::move(text), std::move(comment),
+                     *config.spaceBeforeHint, idx);
+-                idx++;
+             }
+             if (!candidateList->empty()) {
+                 auto page = cursor / *config.pageSize;
+diff --git a/po/zh_CN.po b/po/zh_CN.po
+index 9e0c501..60fbd63 100644
+--- a/po/zh_CN.po
++++ b/po/zh_CN.po
+@@ -236,6 +236,9 @@ msgstr "不对短于...的词排序"
+ msgid "Sort candidate by code length"
+ msgstr "按码长排序候选词"
+ 
++msgid "Single character first"
++msgstr "单字优先"
++
+ #: im/table/ime.h:170
+ msgid "Order policy"
+ msgstr "排序规则"

@@ -184,6 +184,9 @@ sealed class SettingsRoute : Parcelable {
     @Serializable
     data object PinyinCustomPhrase : SettingsRoute()
 
+    @Serializable
+    data object CustomShuangpin : SettingsRoute()
+
     companion object {
         fun createGraph(controller: NavController) = controller.createGraph(Index) {
             val ctx = controller.context
@@ -261,6 +264,9 @@ sealed class SettingsRoute : Parcelable {
                 label = ctx.getString(R.string.table_im)
             }
             fragment<PinyinCustomPhraseFragment, PinyinCustomPhrase>()
+            fragment<CustomShuangpinFragment, CustomShuangpin> {
+                label = ctx.getString(R.string.custom_shuangpin_title)
+            }
         }
     }
 }

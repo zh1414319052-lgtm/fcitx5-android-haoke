@@ -1,0 +1,188 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+package org.fcitx.fcitx5.android.input.keyboard
+
+import android.content.res.Configuration
+import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+enum class TabletLayoutMode(override val stringRes: Int) : ManagedPreferenceEnum {
+    Auto(R.string.tablet_layout_mode_auto),
+    Standard(R.string.tablet_layout_mode_standard),
+    Split(R.string.tablet_layout_mode_split),
+    Compact(R.string.tablet_layout_mode_compact),
+    Off(R.string.tablet_layout_mode_off);
+}
+
+enum class TabletCompactDock(override val stringRes: Int) : ManagedPreferenceEnum {
+    Center(R.string.tablet_dock_center),
+    Left(R.string.tablet_dock_left),
+    Right(R.string.tablet_dock_right);
+}
+
+object TabletLayoutPolicy {
+    const val TABLET_SMALLEST_WIDTH_DP = 600
+    const val WIDE_SCREEN_WIDTH_DP = 600
+    const val STANDARD_MAX_WIDTH_DP = 760
+    const val AUTO_ULTRA_WIDE_MAX_WIDTH_DP = 920
+    const val SPLIT_MAX_WIDTH_DP = 1040
+    const val COMPACT_MAX_WIDTH_DP = 440
+    const val NINE_KEY_WIDE_MAX_WIDTH_DP = 460
+    const val PORTRAIT_MAX_REF_HEIGHT_DP = 960f
+    const val LANDSCAPE_MAX_REF_HEIGHT_DP = 600f
+    const val MIN_TABLET_KEYBOARD_HEIGHT_DP = 180f
+
+    data class KeyboardGeometry(
+        val heightPx: Int,
+        val leftPaddingPx: Int,
+        val rightPaddingPx: Int,
+        val useSplitTextLayout: Boolean,
+        val isLargeScreenActive: Boolean
+    )
+
+    fun isTablet(smallestScreenWidthDp: Int): Boolean =
+        smallestScreenWidthDp >= TABLET_SMALLEST_WIDTH_DP
+
+    fun isWideWindow(screenWidthDp: Int): Boolean =
+        screenWidthDp >= WIDE_SCREEN_WIDTH_DP
+
+    fun nextQuickMode(current: TabletLayoutMode): TabletLayoutMode = when (current) {
+        TabletLayoutMode.Auto, TabletLayoutMode.Standard -> TabletLayoutMode.Split
+        TabletLayoutMode.Split -> TabletLayoutMode.Compact
+        TabletLayoutMode.Compact -> TabletLayoutMode.Standard
+        TabletLayoutMode.Off -> TabletLayoutMode.Auto
+    }
+
+    fun nextDockPosition(current: TabletCompactDock): TabletCompactDock = when (current) {
+        TabletCompactDock.Center -> TabletCompactDock.Right
+        TabletCompactDock.Right -> TabletCompactDock.Left
+        TabletCompactDock.Left -> TabletCompactDock.Center
+    }
+
+    fun computeGeometry(
+        mode: TabletLayoutMode,
+        dock: TabletCompactDock,
+        screenWidthPx: Int,
+        baseHeightPx: Int,
+        density: Float,
+        smallestScreenWidthDp: Int,
+        screenWidthDp: Int,
+        screenHeightDp: Int,
+        orientation: Int,
+        heightPercent: Int,
+        userSidePaddingDp: Int,
+        isCompactPreferredKeyboard: Boolean,
+        isSplitCapableKeyboard: Boolean
+    ): KeyboardGeometry {
+        val safeDensity = if (density > 0f) density else 1f
+        val userSidePx = (userSidePaddingDp * safeDensity).roundToInt().coerceAtLeast(0)
+        val rawHeightPx = (baseHeightPx * heightPercent / 100).coerceAtLeast(1)
+
+        val isLargeScreen = mode != TabletLayoutMode.Off && (
+            smallestScreenWidthDp >= TABLET_SMALLEST_WIDTH_DP ||
+                (screenWidthDp >= WIDE_SCREEN_WIDTH_DP && screenHeightDp >= 520)
+            )
+
+        if (!isLargeScreen) {
+            return KeyboardGeometry(
+                heightPx = rawHeightPx,
+                leftPaddingPx = userSidePx,
+                rightPaddingPx = userSidePx,
+                useSplitTextLayout = false,
+                isLargeScreenActive = false
+            )
+        }
+
+        // Clamp the reference screen height on tablets so default percentages stay comfortable
+        // instead of consuming half of an 11-14 inch display, while still scaling with user preference.
+        val maxRefHeightDp = if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            LANDSCAPE_MAX_REF_HEIGHT_DP
+        } else {
+            PORTRAIT_MAX_REF_HEIGHT_DP
+        }
+        val effectiveBaseHeightPx = min(baseHeightPx, (maxRefHeightDp * safeDensity).roundToInt())
+        val minHeightPx = (MIN_TABLET_KEYBOARD_HEIGHT_DP * safeDensity).roundToInt()
+        val maxHeightPx = (baseHeightPx * 0.62f).roundToInt().coerceAtLeast(minHeightPx)
+        val clampedHeightPx = (effectiveBaseHeightPx * heightPercent / 100)
+            .coerceIn(minHeightPx, maxHeightPx)
+
+        val wideEnough = screenWidthDp >= WIDE_SCREEN_WIDTH_DP
+        val useSplit = wideEnough && mode == TabletLayoutMode.Split && isSplitCapableKeyboard
+
+        val targetMaxWidthDp: Int? = when {
+            !wideEnough -> null
+            isCompactPreferredKeyboard -> if (mode == TabletLayoutMode.Compact) COMPACT_MAX_WIDTH_DP else NINE_KEY_WIDE_MAX_WIDTH_DP
+            mode == TabletLayoutMode.Compact -> COMPACT_MAX_WIDTH_DP
+            mode == TabletLayoutMode.Standard -> STANDARD_MAX_WIDTH_DP
+            mode == TabletLayoutMode.Split -> SPLIT_MAX_WIDTH_DP
+            mode == TabletLayoutMode.Auto -> if (screenWidthDp >= 960) AUTO_ULTRA_WIDE_MAX_WIDTH_DP else null
+            else -> null
+        }
+
+        val (leftPad, rightPad) = if (targetMaxWidthDp != null && screenWidthPx > 0) {
+            val targetMaxWidthPx = (targetMaxWidthDp * safeDensity).roundToInt()
+            val availableWidth = (screenWidthPx - userSidePx * 2).coerceAtLeast(0)
+            val extraSpace = (availableWidth - targetMaxWidthPx).coerceAtLeast(0)
+            if (extraSpace <= 0) {
+                userSidePx to userSidePx
+            } else {
+                val effectiveDock = if (mode == TabletLayoutMode.Compact) dock else TabletCompactDock.Center
+                when (effectiveDock) {
+                    TabletCompactDock.Left -> userSidePx to (userSidePx + extraSpace)
+                    TabletCompactDock.Right -> (userSidePx + extraSpace) to userSidePx
+                    TabletCompactDock.Center -> {
+                        val half = extraSpace / 2
+                        (userSidePx + half) to (userSidePx + extraSpace - half)
+                    }
+                }
+            }
+        } else {
+            userSidePx to userSidePx
+        }
+
+        return KeyboardGeometry(
+            heightPx = clampedHeightPx,
+            leftPaddingPx = leftPad,
+            rightPaddingPx = rightPad,
+            useSplitTextLayout = useSplit,
+            isLargeScreenActive = true
+        )
+    }
+
+    fun candidateGridSpanCount(
+        configuredSpan: Int,
+        screenWidthDp: Int,
+        mode: TabletLayoutMode
+    ): Int {
+        if (mode == TabletLayoutMode.Off || screenWidthDp < WIDE_SCREEN_WIDTH_DP) {
+            return configuredSpan
+        }
+        val recommendedMin = when {
+            screenWidthDp >= 900 -> 10
+            else -> 8
+        }
+        return configuredSpan.coerceAtLeast(recommendedMin).coerceAtMost(12)
+    }
+
+    fun statusAreaSpanCount(screenWidthDp: Int): Int = when {
+        screenWidthDp >= 840 -> 6
+        screenWidthDp >= WIDE_SCREEN_WIDTH_DP -> 5
+        else -> 4
+    }
+
+    fun contentHorizontalPaddingPx(
+        availableWidthPx: Int,
+        density: Float,
+        maxContentWidthDp: Int = 720,
+        minMarginDp: Int = 16
+    ): Int {
+        val safeDensity = if (density > 0f) density else 1f
+        val minMarginPx = (minMarginDp * safeDensity).roundToInt()
+        val maxWidthPx = (maxContentWidthDp * safeDensity).roundToInt()
+        if (availableWidthPx <= maxWidthPx + minMarginPx * 2) {
+            return minMarginPx
+        }
+        return ((availableWidthPx - maxWidthPx) / 2).coerceAtLeast(minMarginPx)
+    }
+}

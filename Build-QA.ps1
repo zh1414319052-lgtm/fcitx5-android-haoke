@@ -23,10 +23,15 @@ if (Test-Path -LiteralPath "$HostTools\share\gettext") { $env:GETTEXTDATADIR = "
 $env:PATH = "$JavaDirectory\bin;$HostTools\bin;$env:PATH"
 Push-Location $BuildDirectory
 try {
-    $tasks = if ($SkipTests) { @(':app:assembleDebug') } else { @(':app:testDebugUnitTest', ':app:assembleDebug', ':app:assembleDebugAndroidTest', ':app:lintDebug') }
-    $extraArgs = @('-PbuildABI=armeabi-v7a,arm64-v8a,x86,x86_64', '-PbuildUniversalApk=true', '-PcmakeVersion=3.22.1', "-PndkVersion=$NdkVersion", '-PbuildTools=36.0.0', "-PbuildVersionName=$Version", '--console=plain')
-    if ($MaxNativeJobs -gt 0) { $extraArgs += "-PmaxNativeJobs=$MaxNativeJobs" }
-    & .\gradlew.bat @tasks @extraArgs
+    $gradleArgs = @()
+    if ($SkipTests) {
+        $gradleArgs += ':app:assembleDebug'
+    } else {
+        $gradleArgs += ':app:testDebugUnitTest', ':app:assembleDebug', ':app:assembleDebugAndroidTest', ':app:lintDebug'
+    }
+    $gradleArgs += @('-PbuildABI=armeabi-v7a,arm64-v8a,x86,x86_64', '-PbuildUniversalApk=true', '-PcmakeVersion=3.22.1', "-PndkVersion=$NdkVersion", '-PbuildTools=36.0.0', "-PbuildVersionName=$Version", '--console=plain')
+    if ($MaxNativeJobs -gt 0) { $gradleArgs += "-PmaxNativeJobs=$MaxNativeJobs" }
+    & .\gradlew.bat @gradleArgs
     if ($LASTEXITCODE -ne 0) { throw "QA build/check failed: $LASTEXITCODE" }
     $universalApk = Join-Path $BuildDirectory "app\build\outputs\apk\debug\org.fcitx.fcitx5.android-$Version-universal-debug.apk"
     if (!(Test-Path -LiteralPath $universalApk)) { throw "Universal QA APK missing: $universalApk" }

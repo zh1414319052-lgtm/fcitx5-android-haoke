@@ -87,6 +87,8 @@ abstract class FcitxPreferenceFragment : PaddingPreferenceFragment() {
     final override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     }
 
+    protected open fun onPreferenceScreenCreated(screen: androidx.preference.PreferenceScreen) {}
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         // make sure to create preference only once since `onViewCreated` is also called on Fragment resume
@@ -99,6 +101,7 @@ abstract class FcitxPreferenceFragment : PaddingPreferenceFragment() {
                 PreferenceScreenFactory.create(
                     preferenceManager, parentFragmentManager, raw, ::save
                 ).apply {
+                    onPreferenceScreenCreated(this)
                     if (isEmpty()) {
                         addPreference(R.string.no_config_options)
                     }

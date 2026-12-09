@@ -1,7 +1,7 @@
 param(
     [string]$BuildDirectory = 'D:\haoke-build\fcitx5-source-20261106',
-    [string]$Version = '0.1.3-haoke.4',
-    [int]$VersionCode = 11304,
+    [string]$Version = '0.1.3-haoke.5',
+    [int]$VersionCode = 11305,
     [string]$Identity = "$env:LOCALAPPDATA\Haoke\AndroidSigning\fcitx5-haoke-release\signing-identity.json",
     [bool]$UpdatesEnabled = $true,
     [switch]$Unsigned,
@@ -50,7 +50,11 @@ try {
         if ($fallbackNdk) { $gradleProps += "-PndkVersion=$($fallbackNdk.Name)" }
     }
     if ($MaxNativeJobs -gt 0) { $gradleProps += "-PmaxNativeJobs=$MaxNativeJobs" }
-    & .\gradlew.bat @buildTasks @gradleProps --console=plain
+    $gradleArgs = @()
+    $gradleArgs += $buildTasks
+    $gradleArgs += $gradleProps
+    $gradleArgs += '--console=plain'
+    & .\gradlew.bat @gradleArgs
     if ($LASTEXITCODE -ne 0) { throw "Formal preparation/check failed: $LASTEXITCODE" }
     if ($Unsigned) {
         Write-Output 'UNSIGNED preparation only; not a formal distributable.'
