@@ -9,9 +9,11 @@ import android.content.Context
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
 import org.fcitx.fcitx5.android.core.CandidateWord
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.AutoScaleTextView
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
+import org.fcitx.fcitx5.android.input.keyboard.T9PinyinCatalog
 import org.fcitx.fcitx5.android.utils.pressHighlightDrawable
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
@@ -23,9 +25,13 @@ import splitties.views.gravityCenter
 
 class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
 
+    private val keyboardPrefs = AppPrefs.getInstance().keyboard
+
+    var hidePurePinyinComment: Boolean = false
+
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
-        textSize = 20f // sp
+        textSize = keyboardPrefs.candidateBarFontSize.getValue().toFloat()
         isSingleLine = true
         gravity = gravityCenter
         setTextColor(theme.candidateTextColor)
@@ -44,14 +50,22 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
         })
     }
 
+    fun applyFontSize(sizeSp: Float) {
+        if (text.textSize != sizeSp) {
+            text.textSize = sizeSp
+        }
+    }
+
     fun updateCandidate(candidate: CandidateWord) {
         val fg = theme.candidateTextColor
         val altFg = theme.candidateCommentColor
+        val showComment = candidate.comment.isNotBlank() &&
+            !(hidePurePinyinComment && T9PinyinCatalog.isPurePinyinComment(candidate.comment))
         text.text = buildSpannedString {
             color(fg) {
                 append(candidate.text)
             }
-            if (candidate.comment.isNotBlank()) {
+            if (showComment) {
                 if (candidate.spaceBetweenComment) {
                     append(" ")
                 }

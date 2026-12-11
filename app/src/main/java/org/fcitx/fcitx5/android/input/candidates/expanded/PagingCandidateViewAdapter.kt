@@ -9,12 +9,15 @@ import android.view.ViewGroup
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.DiffUtil
 import org.fcitx.fcitx5.android.core.CandidateWord
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.candidates.CandidateItemUi
 import org.fcitx.fcitx5.android.input.candidates.CandidateViewHolder
 
 open class PagingCandidateViewAdapter(val theme: Theme) :
     PagingDataAdapter<CandidateWord, CandidateViewHolder>(diffCallback) {
+
+    var hidePurePinyinComment: Boolean = false
 
     companion object {
         /**
@@ -41,6 +44,7 @@ open class PagingCandidateViewAdapter(val theme: Theme) :
 
     override fun onBindViewHolder(holder: CandidateViewHolder, position: Int) {
         val candidate = getItem(position) ?: CandidateWord.Empty
-        holder.update(position + offset, candidate)
+        holder.ui.applyFontSize(AppPrefs.getInstance().keyboard.candidateBarFontSize.getValue().toFloat())
+        holder.update(position + offset, candidate, hidePurePinyinComment)
     }
 }

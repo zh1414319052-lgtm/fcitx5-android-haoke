@@ -20,8 +20,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.FcitxEvent
+import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.input.keyboard.AutoLayoutPolicy
 import org.fcitx.fcitx5.android.input.bar.ExpandButtonStateMachine.BooleanKey.ExpandedCandidatesEmpty
 import org.fcitx.fcitx5.android.input.bar.ExpandButtonStateMachine.TransitionEvent.ExpandedCandidatesUpdated
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
@@ -55,6 +57,21 @@ class HorizontalCandidateComponent :
     private val keyboardPrefs = AppPrefs.getInstance().keyboard
     private val fillStyle by keyboardPrefs.horizontalCandidateStyle
     private val scrollableMode by keyboardPrefs.horizontalCandidateScrollable
+    private val candidateItemWidthMode by keyboardPrefs.candidateItemWidth
+    private val nineKeyHideCandidatePinyin by keyboardPrefs.nineKeyHideCandidatePinyin
+
+    private var isNineKeyIme = false
+
+    private fun configuredItemMinWidthPx(): Int {
+        val isLargeScreen = TabletLayoutPolicy.isWideWindow(context.resources.configuration.screenWidthDp)
+        return context.dp(candidateItemWidthMode.minWidthDp(isLargeScreen))
+    }
+
+    private fun shouldHidePurePinyinComment(): Boolean {
+        if (!nineKeyHideCandidatePinyin) return false
+        return isNineKeyIme ||
+            fcitx.runImmediately { inputMethodEntryCached.uniqueName } == AutoLayoutPolicy.IME_NINE_KEY_PINYIN
+    }
     private val maxSpanCountPref by lazy {
         keyboardPrefs.run {
             if (context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT)
@@ -151,10 +168,10 @@ class HorizontalCandidateComponent :
             override fun onBindViewHolder(holder: CandidateViewHolder, position: Int) {
                 super.onBindViewHolder(holder, position)
                 if (scrollableMode) {
-                    holder.itemView.minimumWidth = max(context.dp(40), layoutMinWidth)
+                    holder.itemView.minimumWidth = max(configuredItemMinWidthPx(), layoutMinWidth)
                 } else {
                     holder.itemView.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
-                        minWidth = layoutMinWidth
+                        minWidth = max(configuredItemMinWidthPx(), layoutMinWidth)
                         flexGrow = layoutFlexGrow
                     }
                 }
@@ -267,10 +284,17 @@ class HorizontalCandidateComponent :
         }
     }
 
+    override fun onImeUpdate(ime: InputMethodEntry) {
+        isNineKeyIme = ime.uniqueName == AutoLayoutPolicy.IME_NINE_KEY_PINYIN
+        adapter.hidePurePinyinComment = shouldHidePurePinyinComment()
+    }
+
     override fun onCandidateUpdate(data: FcitxEvent.CandidateListEvent.Data) {
+        adapter.hidePurePinyinComment = shouldHidePurePinyinComment()
         val candidates = data.candidates
         val total = data.total
         val maxSpanCount = effectiveMaxSpanCount()
+        val baseMinWidth = configuredItemMinWidthPx()
         candidateGeneration++
         loadMoreJob?.cancel()
         loadMoreJob = null
@@ -280,20 +304,20 @@ class HorizontalCandidateComponent :
 
         if (scrollableMode) {
             layoutMinWidth = when (fillStyle) {
-                NeverFillWidth -> context.dp(40)
+                NeverFillWidth -> baseMinWidth
                 AutoFillWidth -> {
                     if (view.width > 0 && candidates.isNotEmpty() && candidates.size < maxSpanCount && hasReachedEnd) {
-                        max(context.dp(48), view.width / candidates.size - dividerDrawable.intrinsicWidth)
+                        max(baseMinWidth, view.width / candidates.size - dividerDrawable.intrinsicWidth)
                     } else {
-                        context.dp(48)
+                        baseMinWidth
                     }
                 }
                 AlwaysFillWidth -> {
                     val count = max(1, minOf(candidates.size, maxSpanCount))
                     if (view.width > 0) {
-                        max(context.dp(48), view.width / count - dividerDrawable.intrinsicWidth)
+                        max(baseMinWidth, view.width / count - dividerDrawable.intrinsicWidth)
                     } else {
-                        context.dp(48)
+                        baseMinWidth
                     }
                 }
             }
@@ -308,19 +332,19 @@ class HorizontalCandidateComponent :
 
         when (fillStyle) {
             NeverFillWidth -> {
-                layoutMinWidth = 0
+                layoutMinWidth = baseMinWidth
                 layoutFlexGrow = 0f
                 secondLayoutPassNeeded = false
             }
             AutoFillWidth -> {
-                layoutMinWidth = view.width / maxSpanCount - dividerDrawable.intrinsicWidth
+                layoutMinWidth = max(baseMinWidth, view.width / maxSpanCount - dividerDrawable.intrinsicWidth)
                 layoutFlexGrow = if (candidates.size < maxSpanCount) 0f else 1f
                 // [^1] total candidates count < maxSpanCount
                 secondLayoutPassNeeded = candidates.size < maxSpanCount
                 secondLayoutPassDone = false
             }
             AlwaysFillWidth -> {
-                layoutMinWidth = 0
+                layoutMinWidth = baseMinWidth
                 layoutFlexGrow = 1f
                 secondLayoutPassNeeded = false
             }

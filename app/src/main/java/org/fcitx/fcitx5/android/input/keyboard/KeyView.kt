@@ -17,6 +17,7 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
+import android.view.MotionEvent
 import android.view.View
 import android.widget.ImageView
 import androidx.annotation.ColorInt
@@ -25,12 +26,14 @@ import androidx.annotation.FloatRange
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemePrefs.PunctuationPosition
 import org.fcitx.fcitx5.android.input.AutoScaleTextView
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Border
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Variant
+import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.styledFloat
 import org.fcitx.fcitx5.android.utils.unset
 import splitties.dimensions.dp
@@ -145,8 +148,21 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         add(appearanceView, lParams(matchParent, matchParent))
     }
 
+    private val stylusHoverHighlight by AppPrefs.getInstance().keyboard.stylusHoverHighlight
+    private var normalForeground: Drawable? = null
+    private val hoverForeground: Drawable by lazy {
+        borderedKeyBackgroundDrawable(
+            theme.accentKeyBackgroundColor.alpha(0.14f),
+            theme.accentKeyBackgroundColor.alpha(0.65f),
+            radius,
+            dp(2),
+            hMargin,
+            vMargin
+        )
+    }
+
     private fun setupPressHighlight(mask: Drawable? = null) {
-        appearanceView.foreground = if (rippled) {
+        val fg = if (rippled) {
             RippleDrawable(
                 ColorStateList.valueOf(theme.keyPressHighlightColor), null,
                 // ripple should be masked with an opaque color
@@ -171,11 +187,48 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
                 )
             }
         }
+        normalForeground = fg
+        appearanceView.foreground = fg
+    }
+
+    override fun onHoverEvent(event: MotionEvent): Boolean {
+        if (!isEnabled || !stylusOptimization || !stylusHoverHighlight) {
+            return super.onHoverEvent(event)
+        }
+        val tool = event.getToolType(0)
+        if (tool != MotionEvent.TOOL_TYPE_STYLUS && tool != MotionEvent.TOOL_TYPE_MOUSE) {
+            return super.onHoverEvent(event)
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                if (!isHovered) {
+                    isHovered = true
+                    appearanceView.foreground = hoverForeground
+                }
+                return true
+            }
+            MotionEvent.ACTION_HOVER_EXIT -> {
+                if (isHovered) {
+                    isHovered = false
+                    appearanceView.foreground = normalForeground
+                }
+                return true
+            }
+        }
+        return super.onHoverEvent(event)
     }
 
     private fun highlightMaskDrawable(@ColorInt color: Int): Drawable {
         return if (bordered) insetRadiusDrawable(hMargin, vMargin, radius, color)
         else InsetDrawable(ColorDrawable(color), hMargin, vMargin, hMargin, vMargin)
+    }
+
+    override fun setPressed(pressed: Boolean) {
+        if (pressed && isHovered) {
+            isHovered = false
+            appearanceView.foreground = normalForeground
+        }
+        super.setPressed(pressed)
     }
 
     override fun setEnabled(enabled: Boolean) {

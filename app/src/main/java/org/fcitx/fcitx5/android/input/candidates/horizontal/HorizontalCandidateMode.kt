@@ -13,3 +13,21 @@ enum class HorizontalCandidateMode(override val stringRes: Int) : ManagedPrefere
     AutoFillWidth(R.string.horizontal_candidate_auto_fill),
     AlwaysFillWidth(R.string.horizontal_candidate_always_fill);
 }
+
+enum class CandidateItemWidthMode(override val stringRes: Int) : ManagedPreferenceEnum {
+    Compact(R.string.candidate_item_width_compact),
+    Standard(R.string.candidate_item_width_standard),
+    Wide(R.string.candidate_item_width_wide);
+
+    fun minWidthDp(isLargeScreen: Boolean): Int = when (this) {
+        Compact -> 44
+        Standard -> if (isLargeScreen) 56 else 52
+        Wide -> if (isLargeScreen) 68 else 64
+    }
+
+    fun horizontalPaddingDp(): Int = when (this) {
+        Compact -> 10
+        Standard -> 14
+        Wide -> 18
+    }
+}

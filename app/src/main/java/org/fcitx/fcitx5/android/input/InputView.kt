@@ -21,6 +21,7 @@ import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.daemon.launchOnReady
+import org.fcitx.fcitx5.android.data.keyboard.CustomKeyboardLayoutManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
 import org.fcitx.fcitx5.android.data.theme.Theme
@@ -143,6 +144,12 @@ class InputView(
     private val keyboardBottomPaddingLandscape = keyboardPrefs.keyboardBottomPaddingLandscape
     private val tabletKeyboardLayout = keyboardPrefs.tabletKeyboardLayout
     private val tabletCompactDock = keyboardPrefs.tabletCompactDock
+    private val tabletNineKeyMode = keyboardPrefs.tabletNineKeyMode
+    private val splitCommaPeriodBottom = keyboardPrefs.splitCommaPeriodBottom
+    private val splitMiddleRedundantKeys = keyboardPrefs.splitMiddleRedundantKeys
+    private val showNumberRowOnTextKeyboard = keyboardPrefs.showNumberRowOnTextKeyboard
+    private val bottomRowLayoutPreset = keyboardPrefs.bottomRowLayoutPreset
+    private val candidateBarHeight = keyboardPrefs.candidateBarHeight
 
     private val advancedPrefs = AppPrefs.getInstance().advanced
     private val keyboardHeightPercentBase = advancedPrefs.keyboardHeightPercentBase
@@ -156,6 +163,12 @@ class InputView(
         keyboardBottomPaddingLandscape,
         tabletKeyboardLayout,
         tabletCompactDock,
+        tabletNineKeyMode,
+        splitCommaPeriodBottom,
+        splitMiddleRedundantKeys,
+        showNumberRowOnTextKeyboard,
+        bottomRowLayoutPreset,
+        candidateBarHeight,
         keyboardHeightPercentBase,
     )
 
@@ -191,7 +204,8 @@ class InputView(
             heightPercent = percent,
             userSidePaddingDp = sidePaddingDp,
             isCompactPreferredKeyboard = keyboardWindow.isCompactPreferredLayout,
-            isSplitCapableKeyboard = keyboardWindow.isSplitCapableLayout
+            isSplitCapableKeyboard = keyboardWindow.isSplitCapableLayout,
+            nineKeyMode = tabletNineKeyMode.getValue()
         )
         Timber.d(
             "computeKeyboardGeometry: baseType=%s, base=%d, percent=%d, h=%d, l=%d, r=%d, split=%b, large=%b",
@@ -217,6 +231,11 @@ class InputView(
         }
     }
 
+    @Keep
+    private val onCustomLayoutChangeListener = CustomKeyboardLayoutManager.OnLayoutChangeListener {
+        post { updateKeyboardSize() }
+    }
+
     val keyboardView: View
 
     init {
@@ -239,7 +258,11 @@ class InputView(
 
         broadcaster.onImeUpdate(fcitx.runImmediately { inputMethodEntryCached })
 
-        customBackground.imageDrawable = theme.backgroundDrawable(keyBorder)
+        customBackground.imageDrawable = ThemeManager.resolveBackgroundDrawable(
+            theme,
+            keyBorder,
+            advanceShow = false
+        )
 
         keyboardView = constraintLayout {
             // allow MotionEvent to be delivered to keyboard while pressing on padding views.
@@ -250,7 +273,7 @@ class InputView(
                 centerVertically()
                 centerHorizontally()
             })
-            add(kawaiiBar.view, lParams(matchParent, dp(KawaiiBarComponent.HEIGHT)) {
+            add(kawaiiBar.view, lParams(matchParent, dp(candidateBarHeight.getValue())) {
                 topOfParent()
                 centerHorizontally()
             })
@@ -295,12 +318,19 @@ class InputView(
 
         keyboardPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
         advancedPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
+        CustomKeyboardLayoutManager.addOnChangeListener(onCustomLayoutChangeListener)
     }
 
     private fun updateKeyboardSize() {
         val geometry = computeKeyboardGeometry()
-        keyboardWindow.setSplitTextLayout(geometry.useSplitTextLayout)
+        keyboardWindow.updateLayoutOptions(
+            splitEnabled = geometry.useSplitTextLayout,
+            nineKeyDualEnabled = geometry.useNineKeyDualLayout
+        )
         kawaiiBar.updateTabletLayoutButtonVisibility(geometry.isLargeScreenActive)
+        kawaiiBar.view.updateLayoutParams {
+            height = dp(candidateBarHeight.getValue())
+        }
         windowManager.view.updateLayoutParams {
             height = geometry.heightPx
         }
@@ -371,6 +401,13 @@ class InputView(
      * called when [InputView] is about to show, or restart
      */
     fun startInput(info: EditorInfo, capFlags: CapabilityFlags, restarting: Boolean = false) {
+        if (!restarting && theme is Theme.Custom && theme.allBackgroundImages().size > 1) {
+            customBackground.imageDrawable = ThemeManager.resolveBackgroundDrawable(
+                theme,
+                keyBorder,
+                advanceShow = true
+            )
+        }
         broadcaster.onStartInput(info, capFlags)
         returnKeyDrawable.updateDrawableOnEditorInfo(info)
         if (focusChangeResetKeyboard || !restarting) {
@@ -435,6 +472,7 @@ class InputView(
 
     override fun onDetachedFromWindow() {
         keyboardWindow.onLayoutGeometryMayHaveChanged = null
+        CustomKeyboardLayoutManager.removeOnChangeListener(onCustomLayoutChangeListener)
         advancedPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         keyboardPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         // clear DynamicScope, implies that InputView should not be attached again after detached.

@@ -1,7 +1,7 @@
 param(
     [string]$BuildDirectory = 'D:\haoke-build\fcitx5-source-20261106',
-    [string]$Version = '0.1.3-haoke.5',
-    [int]$VersionCode = 11305,
+    [string]$Version = '0.1.3-haoke.6',
+    [int]$VersionCode = 11306,
     [string]$Identity = "$env:LOCALAPPDATA\Haoke\AndroidSigning\fcitx5-haoke-release\signing-identity.json",
     [bool]$UpdatesEnabled = $true,
     [switch]$Unsigned,
@@ -64,7 +64,8 @@ try {
         if ($universal.Count -ne 1) { throw 'Expected exactly one universal release APK.' }
         $inputApk = Join-Path "$BuildDirectory\app\build\outputs\apk\release" $universal[0].outputFile
         $outputApk = if ($SignedOutput) { $SignedOutput } else { "$BuildDirectory\app\build\outputs\apk\release\fcitx5-android-$Version-universal-signed.apk" }
-        & python "$PSScriptRoot\tools\sign_release.py" --identity $Identity --input $inputApk --output $outputApk --sdk $sdk --java-home $jbr --version $Version --version-code $VersionCode
+        $pythonExe = if (Test-Path -LiteralPath "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe") { "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" } else { 'python' }
+        & $pythonExe "$PSScriptRoot\tools\sign_release.py" --identity $Identity --input $inputApk --output $outputApk --sdk $sdk --java-home $jbr --version $Version --version-code $VersionCode
         if ($LASTEXITCODE -ne 0) { throw 'Formal signing/identity verification failed.' }
         Write-Output "Verified signed formal APK: $outputApk"
     }

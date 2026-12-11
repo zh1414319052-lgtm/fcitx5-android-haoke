@@ -11,6 +11,7 @@ import android.view.View
 import androidx.annotation.CallSuper
 import androidx.annotation.DrawableRes
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.constraintlayout.widget.Guideline
 import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.core.FcitxKeyMapping
@@ -50,7 +51,9 @@ abstract class BaseKeyboard(
     private val keyLayout: List<List<KeyDef>>,
     private val leftSidebar: View? = null,
     private val leftSidebarWidthPercent: Float = 0f,
-    private val leftSidebarRowCount: Int = 0
+    private val leftSidebarRowCount: Int = 0,
+    private val leftSidebarOffsetPercent: Float = 0f,
+    private val leftSidebarOverlay: Boolean = false
 ) : ConstraintLayout(context) {
 
     var keyActionListener: KeyActionListener? = null
@@ -144,7 +147,7 @@ abstract class BaseKeyboard(
                 else below(keyRows[index - 1])
                 if (index == keyRows.size - 1) bottomOfParent()
                 else above(keyRows[index + 1])
-                if (hasSidebar && index < leftSidebarRowCount) {
+                if (hasSidebar && !leftSidebarOverlay && index < leftSidebarRowCount) {
                     leftToRightOf(sidebar!!)
                     rightOfParent()
                 } else {
@@ -154,12 +157,28 @@ abstract class BaseKeyboard(
         }
         if (hasSidebar) {
             val anchorRow = keyRows[minOf(leftSidebarRowCount, keyRows.size) - 1]
-            add(sidebar!!, lParams {
-                topOfParent()
-                bottomToBottom = anchorRow.existingOrNewId
-                leftOfParent()
-                matchConstraintPercentWidth = leftSidebarWidthPercent
-            })
+            if (leftSidebarOverlay && leftSidebarOffsetPercent > 0f) {
+                val guide = Guideline(context).apply {
+                    id = View.generateViewId()
+                }
+                add(guide, LayoutParams(0, 0).apply {
+                    orientation = LayoutParams.VERTICAL
+                    guidePercent = leftSidebarOffsetPercent
+                })
+                add(sidebar!!, lParams {
+                    topOfParent()
+                    bottomToBottom = anchorRow.existingOrNewId
+                    leftToLeft = guide.id
+                    matchConstraintPercentWidth = leftSidebarWidthPercent
+                })
+            } else {
+                add(sidebar!!, lParams {
+                    topOfParent()
+                    bottomToBottom = anchorRow.existingOrNewId
+                    leftOfParent()
+                    matchConstraintPercentWidth = leftSidebarWidthPercent
+                })
+            }
         }
         spaceSwipeMoveCursor.registerOnChangeListener(spaceSwipeChangeListener)
     }
@@ -419,7 +438,10 @@ abstract class BaseKeyboard(
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         val sidebar = leftSidebar
-        if (sidebar != null && ev.x < sidebar.right && ev.y < sidebar.bottom) {
+        if (sidebar != null &&
+            ev.x >= sidebar.left && ev.x <= sidebar.right &&
+            ev.y >= sidebar.top && ev.y <= sidebar.bottom
+        ) {
             return false
         }
         // intercept ACTION_DOWN and all following events will go to parent's onTouchEvent

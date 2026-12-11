@@ -91,6 +91,14 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     var soundEffect: InputFeedbacks.SoundEffect = InputFeedbacks.SoundEffect.Standard
 
     private val touchSlop: Float = ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
+    private var activePointerIsStylus: Boolean = false
+
+    private fun isStylusEvent(event: MotionEvent): Boolean {
+        if (!stylusOptimization) return false
+        val idx = event.actionIndex.coerceIn(0, (event.pointerCount - 1).coerceAtLeast(0))
+        val tool = event.getToolType(idx)
+        return tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER
+    }
 
     init {
         // disable system sound effect and haptic feedback
@@ -106,13 +114,15 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     }
 
     private fun pointInView(x: Float, y: Float): Boolean {
-        return -touchSlop <= x &&
-                -touchSlop <= y &&
-                x < (width + touchSlop) &&
-                y < (height + touchSlop)
+        val slop = if (activePointerIsStylus) touchSlop * 1.35f else touchSlop
+        return -slop <= x &&
+                -slop <= y &&
+                x < (width + slop) &&
+                y < (height + slop)
     }
 
     private fun resetState() {
+        activePointerIsStylus = false
         touchMovedOutside = false
         if (longPressEnabled) {
             longPressTriggered = false
@@ -144,15 +154,21 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (!isEnabled) return false
+                activePointerIsStylus = isStylusEvent(event)
                 drawableHotspotChanged(x, y)
                 isPressed = true
                 InputFeedbacks.hapticFeedback(this)
                 InputFeedbacks.soundEffect(soundEffect)
                 dispatchGestureEvent(GestureType.Down, x, y)
+                val effectiveLongPressDelay = if (activePointerIsStylus) {
+                    (longPressDelay + 60).coerceAtMost(760).toLong()
+                } else {
+                    longPressDelay.toLong()
+                }
                 if (longPressEnabled) {
                     longPressJob?.cancel()
                     longPressJob = lifecycleScope.launch {
-                        delay(longPressDelay.toLong())
+                        delay(effectiveLongPressDelay)
                         if (longPressFeedbackEnabled) {
                             InputFeedbacks.hapticFeedback(this@CustomGestureView, true)
                         }
@@ -162,7 +178,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 if (repeatEnabled) {
                     repeatJob?.cancel()
                     repeatJob = lifecycleScope.launch {
-                        delay(longPressDelay.toLong())
+                        delay(effectiveLongPressDelay)
                         repeatStarted = true
                         var lastTriggerTime: Long
                         while (isActive && isEnabled) {
@@ -260,16 +276,17 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     }
 
     private fun consumeSwipe(current: Float, axis: SwipeAxis): Int {
+        val stylusScale = if (activePointerIsStylus) 1.45f else 1f
         val unconsumed: Float
         val threshold: Float
         when (axis) {
             SwipeAxis.X -> {
                 unconsumed = current - swipeLastX + swipeXUnconsumed
-                threshold = swipeThresholdX
+                threshold = swipeThresholdX * stylusScale
             }
             SwipeAxis.Y -> {
                 unconsumed = current - swipeLastY + swipeYUnconsumed
-                threshold = swipeThresholdY
+                threshold = swipeThresholdY * stylusScale
             }
         }
         val remains: Float = unconsumed % threshold
@@ -307,6 +324,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
 
     companion object {
         val longPressDelay by AppPrefs.getInstance().keyboard.longPressDelay
+        val stylusOptimization by AppPrefs.getInstance().keyboard.stylusOptimization
         const val RepeatInterval = 50L
     }
 }

@@ -21,6 +21,25 @@ enum class TabletCompactDock(override val stringRes: Int) : ManagedPreferenceEnu
     Right(R.string.tablet_dock_right);
 }
 
+enum class TabletNineKeyMode(override val stringRes: Int) : ManagedPreferenceEnum {
+    LeftNumberRightT9(R.string.tablet_nine_key_left_num_right_t9),
+    LeftT9RightNumber(R.string.tablet_nine_key_left_t9_right_num),
+    Centered(R.string.tablet_nine_key_centered);
+}
+
+enum class SplitMiddleRedundantMode(override val stringRes: Int) : ManagedPreferenceEnum {
+    Off(R.string.split_redundant_off),
+    G(R.string.split_redundant_g),
+    FG(R.string.split_redundant_fg),
+    TGB(R.string.split_redundant_tgb);
+}
+
+enum class BottomRowLayoutPreset(override val stringRes: Int) : ManagedPreferenceEnum {
+    Standard(R.string.bottom_row_preset_standard),
+    PunctuationRight(R.string.bottom_row_preset_punct_right),
+    CompactSpace(R.string.bottom_row_preset_compact);
+}
+
 object TabletLayoutPolicy {
     const val TABLET_SMALLEST_WIDTH_DP = 600
     const val WIDE_SCREEN_WIDTH_DP = 600
@@ -38,8 +57,19 @@ object TabletLayoutPolicy {
         val leftPaddingPx: Int,
         val rightPaddingPx: Int,
         val useSplitTextLayout: Boolean,
-        val isLargeScreenActive: Boolean
+        val isLargeScreenActive: Boolean,
+        val useNineKeyDualLayout: Boolean = false
     )
+
+    fun shouldUseNineKeyDual(
+        mode: TabletLayoutMode,
+        nineKeyMode: TabletNineKeyMode,
+        screenWidthDp: Int
+    ): Boolean =
+        mode != TabletLayoutMode.Off &&
+            mode != TabletLayoutMode.Compact &&
+            nineKeyMode != TabletNineKeyMode.Centered &&
+            screenWidthDp >= WIDE_SCREEN_WIDTH_DP
 
     fun isTablet(smallestScreenWidthDp: Int): Boolean =
         smallestScreenWidthDp >= TABLET_SMALLEST_WIDTH_DP
@@ -73,7 +103,8 @@ object TabletLayoutPolicy {
         heightPercent: Int,
         userSidePaddingDp: Int,
         isCompactPreferredKeyboard: Boolean,
-        isSplitCapableKeyboard: Boolean
+        isSplitCapableKeyboard: Boolean,
+        nineKeyMode: TabletNineKeyMode = TabletNineKeyMode.Centered
     ): KeyboardGeometry {
         val safeDensity = if (density > 0f) density else 1f
         val userSidePx = (userSidePaddingDp * safeDensity).roundToInt().coerceAtLeast(0)
@@ -90,7 +121,8 @@ object TabletLayoutPolicy {
                 leftPaddingPx = userSidePx,
                 rightPaddingPx = userSidePx,
                 useSplitTextLayout = false,
-                isLargeScreenActive = false
+                isLargeScreenActive = false,
+                useNineKeyDualLayout = false
             )
         }
 
@@ -109,9 +141,11 @@ object TabletLayoutPolicy {
 
         val wideEnough = screenWidthDp >= WIDE_SCREEN_WIDTH_DP
         val useSplit = wideEnough && mode == TabletLayoutMode.Split && isSplitCapableKeyboard
+        val useNineKeyDual = isCompactPreferredKeyboard && shouldUseNineKeyDual(mode, nineKeyMode, screenWidthDp)
 
         val targetMaxWidthDp: Int? = when {
             !wideEnough -> null
+            useNineKeyDual -> SPLIT_MAX_WIDTH_DP
             isCompactPreferredKeyboard -> if (mode == TabletLayoutMode.Compact) COMPACT_MAX_WIDTH_DP else NINE_KEY_WIDE_MAX_WIDTH_DP
             mode == TabletLayoutMode.Compact -> COMPACT_MAX_WIDTH_DP
             mode == TabletLayoutMode.Standard -> STANDARD_MAX_WIDTH_DP
@@ -146,7 +180,8 @@ object TabletLayoutPolicy {
             leftPaddingPx = leftPad,
             rightPaddingPx = rightPad,
             useSplitTextLayout = useSplit,
-            isLargeScreenActive = true
+            isLargeScreenActive = true,
+            useNineKeyDualLayout = useNineKeyDual
         )
     }
 

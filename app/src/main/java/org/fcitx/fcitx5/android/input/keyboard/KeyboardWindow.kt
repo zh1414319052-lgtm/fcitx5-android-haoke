@@ -75,12 +75,17 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     private val keyboards: HashMap<String, BaseKeyboard> by lazy {
         hashMapOf(
-            TextKeyboard.Name to TextKeyboard(context, theme, splitLayout = splitTextLayoutEnabled),
+            TextKeyboard.Name to TextKeyboard(
+                context,
+                theme,
+                layoutConfig = buildTextLayoutConfig(LanguageLayout.Latin)
+            ),
             NumberKeyboard.Name to NumberKeyboard(context, theme)
         )
     }
     private var currentKeyboardName = ""
     private var splitTextLayoutEnabled = false
+    private var nineKeyDualLayoutEnabled = false
     var onLayoutGeometryMayHaveChanged: (() -> Unit)? = null
     private val languageLayouts by lazy { LanguageLayoutResolver(context) }
     private var languageLayoutJob: Job? = null
@@ -102,18 +107,36 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         get() = currentKeyboardName == TextKeyboard.Name &&
             (keyboards[TextKeyboard.Name] as? TextKeyboard)?.languageLayout != LanguageLayout.NineKeyPinyin
 
-    fun setSplitTextLayout(enabled: Boolean) {
-        if (splitTextLayoutEnabled == enabled) return
-        splitTextLayoutEnabled = enabled
+    private fun buildTextLayoutConfig(layout: LanguageLayout): TextKeyboard.TextLayoutConfig {
+        val effectiveDual = if (layout == LanguageLayout.NineKeyPinyin && nineKeyDualLayoutEnabled) {
+            AppPrefs.getInstance().keyboard.tabletNineKeyMode.getValue()
+        } else {
+            TabletNineKeyMode.Centered
+        }
+        return TextKeyboard.currentLayoutConfig(
+            splitLayout = splitTextLayoutEnabled && layout != LanguageLayout.NineKeyPinyin,
+            nineKeyDualMode = effectiveDual
+        )
+    }
+
+    fun updateLayoutOptions(splitEnabled: Boolean, nineKeyDualEnabled: Boolean, forceRebuild: Boolean = false) {
+        val changed = splitTextLayoutEnabled != splitEnabled || nineKeyDualLayoutEnabled != nineKeyDualEnabled
+        splitTextLayoutEnabled = splitEnabled
+        nineKeyDualLayoutEnabled = nineKeyDualEnabled
         val old = keyboards[TextKeyboard.Name] as? TextKeyboard ?: return
-        val desiredSplit = enabled && old.languageLayout != LanguageLayout.NineKeyPinyin
-        if (old.splitLayout == desiredSplit) return
+        val desiredConfig = buildTextLayoutConfig(old.languageLayout)
+        if (!forceRebuild && !changed && old.layoutConfig == desiredConfig) return
+        if (!forceRebuild && old.layoutConfig == desiredConfig) return
         popup.dismissAll()
         val visible = currentKeyboardName == TextKeyboard.Name
         if (visible) detachCurrentLayout()
-        keyboards[TextKeyboard.Name] = TextKeyboard(context, theme, old.languageLayout, desiredSplit)
+        keyboards[TextKeyboard.Name] = TextKeyboard(context, theme, old.languageLayout, layoutConfig = desiredConfig)
         if (visible) attachLayout(TextKeyboard.Name)
         syncNineKeySidebar()
+    }
+
+    fun setSplitTextLayout(enabled: Boolean) {
+        updateLayoutOptions(splitEnabled = enabled, nineKeyDualEnabled = nineKeyDualLayoutEnabled)
     }
     private fun syncNineKeySidebar() {
         val effective = lastInputPanelPreedit.ifEmpty { lastClientPreedit }
@@ -271,12 +294,12 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private fun replaceTextLayout(ime: InputMethodEntry, layout: LanguageLayout) {
         displayedTextIme = ime.uniqueName
         val old = keyboards[TextKeyboard.Name] as TextKeyboard
-        val desiredSplit = splitTextLayoutEnabled && layout != LanguageLayout.NineKeyPinyin
-        if (old.languageLayout == layout && old.splitLayout == desiredSplit) return
+        val desiredConfig = buildTextLayoutConfig(layout)
+        if (old.languageLayout == layout && old.layoutConfig == desiredConfig) return
         popup.dismissAll()
         val visible = currentKeyboardName == TextKeyboard.Name
         if (visible) detachCurrentLayout()
-        keyboards[TextKeyboard.Name] = TextKeyboard(context, theme, layout, desiredSplit)
+        keyboards[TextKeyboard.Name] = TextKeyboard(context, theme, layout, layoutConfig = desiredConfig)
         if (visible) attachLayout(TextKeyboard.Name)
         onLayoutGeometryMayHaveChanged?.invoke()
     }

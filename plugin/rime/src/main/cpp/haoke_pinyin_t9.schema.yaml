@@ -2,7 +2,7 @@
 schema:
   schema_id: haoke_pinyin_t9
   name: 9-key Pinyin
-  version: '2.0'
+  version: '3.0'
 
 switches:
   - name: zh_hans
@@ -81,16 +81,16 @@ speller:
     - xform/0$//
 
 translator:
-  dictionary: luna_pinyin
-  prism: haoke_pinyin_t9_v2
+  dictionary: haoke_pinyin_t9
+  prism: haoke_pinyin_t9_v3
   user_dict: haoke_pinyin_t9
   enable_completion: true
   enable_sentence: true
   enable_user_dict: true
   enable_encoder: true
   encode_commit_history: true
-  max_phrase_length: 6
-  spelling_hints: 1
+  max_phrase_length: 8
+  spelling_hints: 0
   preedit_format:
     - xform/([nl])v/$1ü/
     - xform/([nl])ue/$1üe/

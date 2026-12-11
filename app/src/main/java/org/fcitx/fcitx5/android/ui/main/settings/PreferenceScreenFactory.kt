@@ -134,18 +134,20 @@ object PreferenceScreenFactory {
 
         fun rimeUserDataDir(title: String): Preference = LongClickPreference(context).apply {
             setOnPreferenceClickListener {
-                AlertDialog.Builder(context)
-                    .setTitle(title)
-                    .setMessage(R.string.open_rime_user_data_dir)
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
-                        try {
-                            context.startActivity(buildDocumentsProviderIntent())
-                        } catch (e: Exception) {
-                            context.toast(e)
+                if (!navigate(SettingsRoute.RimeImport)) {
+                    AlertDialog.Builder(context)
+                        .setTitle(title)
+                        .setMessage(R.string.open_rime_user_data_dir)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
+                            try {
+                                context.startActivity(buildDocumentsProviderIntent())
+                            } catch (e: Exception) {
+                                context.toast(e)
+                            }
                         }
-                    }
-                    .show()
+                        .show()
+                }
                 true
             }
 

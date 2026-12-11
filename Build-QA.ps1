@@ -49,6 +49,8 @@ try {
         }
         foreach ($asset in @('bundled/clearurls.json', 'usr/share/rime-data/luna_pinyin.schema.yaml',
                 'usr/share/rime-data/haoke_pinyin_t9.schema.yaml',
+                'usr/share/rime-data/haoke_pinyin_t9.dict.yaml',
+                'usr/share/rime-data/haoke_t9_predict.tsv',
                 'usr/share/fcitx5/inputmethod/haoke-pinyin-t9.conf')) {
             if (!$archive.GetEntry("assets/$asset")) { throw "Bundled extension data missing: $asset" }
         }

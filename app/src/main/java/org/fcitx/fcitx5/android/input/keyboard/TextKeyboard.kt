@@ -15,6 +15,7 @@ import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.core.KeyState
 import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.core.KeySym
+import org.fcitx.fcitx5.android.data.keyboard.CustomKeyboardLayoutManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.Theme
@@ -28,27 +29,57 @@ class TextKeyboard private constructor(
     context: Context,
     theme: Theme,
     val languageLayout: LanguageLayout,
-    val splitLayout: Boolean,
+    val layoutConfig: TextLayoutConfig,
     private val nineKeySidebar: NineKeySidebarView?
 ) : BaseKeyboard(
     context,
     theme,
-    layoutFor(context, languageLayout, splitLayout),
+    layoutFor(context, languageLayout, layoutConfig),
     leftSidebar = nineKeySidebar,
-    leftSidebarWidthPercent = if (nineKeySidebar != null) NINE_KEY_SIDEBAR_WIDTH else 0f,
-    leftSidebarRowCount = if (nineKeySidebar != null) 3 else 0
+    leftSidebarWidthPercent = when {
+        nineKeySidebar == null -> 0f
+        layoutConfig.isNineKeyDual -> NINE_KEY_DUAL_SIDEBAR_WIDTH
+        else -> NINE_KEY_SIDEBAR_WIDTH
+    },
+    leftSidebarRowCount = if (nineKeySidebar != null) 3 else 0,
+    leftSidebarOffsetPercent = when {
+        nineKeySidebar == null -> 0f
+        layoutConfig.nineKeyDualMode == TabletNineKeyMode.LeftNumberRightT9 -> NINE_KEY_DUAL_LEFT_NUM_WIDTH + NINE_KEY_DUAL_GAP_WIDTH
+        else -> 0f
+    },
+    leftSidebarOverlay = nineKeySidebar != null && layoutConfig.isNineKeyDual
 ) {
+
+    data class TextLayoutConfig(
+        val splitLayout: Boolean = false,
+        val nineKeyDualMode: TabletNineKeyMode = TabletNineKeyMode.Centered,
+        val splitCommaPeriodBottom: Boolean = true,
+        val splitMiddleRedundant: SplitMiddleRedundantMode = SplitMiddleRedundantMode.FG,
+        val showNumberRow: Boolean = false,
+        val bottomRowPreset: BottomRowLayoutPreset = BottomRowLayoutPreset.Standard,
+        val customLayoutRevision: Long = 0L
+    ) {
+        val isNineKeyDual: Boolean
+            get() = nineKeyDualMode != TabletNineKeyMode.Centered
+    }
+
+    val splitLayout: Boolean
+        get() = layoutConfig.splitLayout
 
     constructor(
         context: Context,
         theme: Theme,
         languageLayout: LanguageLayout = LanguageLayout.Latin,
-        splitLayout: Boolean = false
+        splitLayout: Boolean = false,
+        layoutConfig: TextLayoutConfig = currentLayoutConfig(splitLayout, TabletNineKeyMode.Centered)
     ) : this(
         context,
         theme,
         languageLayout,
-        splitLayout && languageLayout != LanguageLayout.NineKeyPinyin,
+        layoutConfig.copy(
+            splitLayout = layoutConfig.splitLayout && languageLayout != LanguageLayout.NineKeyPinyin,
+            nineKeyDualMode = if (languageLayout == LanguageLayout.NineKeyPinyin) layoutConfig.nineKeyDualMode else TabletNineKeyMode.Centered
+        ),
         if (languageLayout == LanguageLayout.NineKeyPinyin) NineKeySidebarView(context, theme) else null
     )
 
@@ -61,17 +92,60 @@ class TextKeyboard private constructor(
         private const val NINE_KEY_COL_WIDTH = 0.22f / NINE_KEY_BODY_WIDTH
         private const val NINE_KEY_ACTION_WIDTH = 0.18f / NINE_KEY_BODY_WIDTH
 
+        // Tablet dual-zone 9-key geometry (sums exactly to 1.00f)
+        private const val NINE_KEY_DUAL_NUM_COL_WIDTH = 0.085f
+        private const val NINE_KEY_DUAL_LEFT_NUM_WIDTH = NINE_KEY_DUAL_NUM_COL_WIDTH * 4f // 0.34f
+        private const val NINE_KEY_DUAL_GAP_WIDTH = 0.02f
+        private const val NINE_KEY_DUAL_SIDEBAR_WIDTH = 0.12f
+        private const val NINE_KEY_DUAL_COL_WIDTH = 0.13f
+        private const val NINE_KEY_DUAL_ACTION_WIDTH = 0.13f
+
         private const val SPLIT_GAP_WIDTH = 0.20f
+
+        fun currentLayoutConfig(
+            splitLayout: Boolean,
+            nineKeyDualMode: TabletNineKeyMode,
+            customLayoutRevision: Long = CustomKeyboardLayoutManager.getProfile().revision
+        ): TextLayoutConfig {
+            val prefs = AppPrefs.getInstance().keyboard
+            return TextLayoutConfig(
+                splitLayout = splitLayout,
+                nineKeyDualMode = nineKeyDualMode,
+                splitCommaPeriodBottom = prefs.splitCommaPeriodBottom.getValue(),
+                splitMiddleRedundant = prefs.splitMiddleRedundantKeys.getValue(),
+                showNumberRow = prefs.showNumberRowOnTextKeyboard.getValue(),
+                bottomRowPreset = prefs.bottomRowLayoutPreset.getValue(),
+                customLayoutRevision = customLayoutRevision
+            )
+        }
 
         private fun layoutFor(
             context: Context,
             profile: LanguageLayout,
-            split: Boolean
+            config: TextLayoutConfig
         ): List<List<KeyDef>> {
-            if (profile == LanguageLayout.NineKeyPinyin) return nineKeyLayout(context)
-            if (!profile.isScript || profile.rows.size == 3) {
-                return if (split) SplitLayout else Layout
+            if (profile == LanguageLayout.NineKeyPinyin) {
+                return if (config.isNineKeyDual) {
+                    nineKeyDualLayout(context, numberOnLeft = config.nineKeyDualMode == TabletNineKeyMode.LeftNumberRightT9)
+                } else {
+                    nineKeyLayout(context)
+                }
             }
+            if (!profile.isScript || profile.rows.size == 3) {
+                return if (config.splitLayout) {
+                    buildSplitLayout(
+                        commaPeriodBottom = config.splitCommaPeriodBottom,
+                        redundantMode = config.splitMiddleRedundant,
+                        showNumberRow = config.showNumberRow
+                    )
+                } else {
+                    buildStandardLayout(
+                        showNumberRow = config.showNumberRow,
+                        bottomRowPreset = config.bottomRowPreset
+                    )
+                }
+            }
+            val split = config.splitLayout
             if (!split) {
                 val rows = profile.rows.map { row ->
                     row.map { c ->
@@ -128,12 +202,36 @@ class TextKeyboard private constructor(
             )
         }
 
-        private fun nineKey(digit: Char, letters: String, previewLabel: String = letters): KeyDef {
+        private fun directCommitNumKey(
+            label: String,
+            commitText: String = label,
+            percentWidth: Float = NINE_KEY_DUAL_NUM_COL_WIDTH,
+            variant: KeyDef.Appearance.Variant = KeyDef.Appearance.Variant.Normal
+        ): KeyDef {
+            return KeyDef(
+                KeyDef.Appearance.Text(
+                    displayText = label,
+                    textSize = 19f,
+                    textStyle = Typeface.NORMAL,
+                    percentWidth = percentWidth,
+                    variant = variant
+                ),
+                setOf(KeyDef.Behavior.Press(KeyAction.CommitAction(commitText))),
+                arrayOf(KeyDef.Popup.Preview(label))
+            )
+        }
+
+        private fun nineKey(
+            digit: Char,
+            letters: String,
+            previewLabel: String = letters,
+            percentWidth: Float = NINE_KEY_COL_WIDTH
+        ): KeyDef {
             return KeyDef(
                 KeyDef.Appearance.NineKey(
                     digitText = digit.toString(),
                     lettersText = letters,
-                    percentWidth = NINE_KEY_COL_WIDTH
+                    percentWidth = percentWidth
                 ),
                 setOf(
                     KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(
@@ -145,53 +243,132 @@ class TextKeyboard private constructor(
             )
         }
 
-        private fun nineKeyLayout(context: Context): List<List<KeyDef>> {
-            val splitLabel = context.getString(R.string.nine_key_split)
-            val clearLabel = context.getString(R.string.nine_key_clear)
-            val phraseLabel = context.getString(R.string.nine_key_phrase)
-            val clearOrResetKey = KeyDef(
-                KeyDef.Appearance.Text(
-                    displayText = clearLabel,
-                    textSize = 15f,
-                    textStyle = Typeface.BOLD,
-                    percentWidth = NINE_KEY_ACTION_WIDTH,
-                    variant = KeyDef.Appearance.Variant.Alternative,
-                    viewId = R.id.button_nine_key_clear
-                ),
-                setOf(KeyDef.Behavior.Press(KeyAction.ClearInputFieldAction))
-            )
-            val phraseKey = KeyDef(
-                KeyDef.Appearance.Text(
-                    displayText = phraseLabel,
-                    textSize = 15f,
-                    textStyle = Typeface.BOLD,
-                    percentWidth = NINE_KEY_ACTION_WIDTH,
-                    variant = KeyDef.Appearance.Variant.Alternative,
-                    viewId = R.id.button_nine_key_phrase
-                ),
-                setOf(KeyDef.Behavior.Press(KeyAction.OpenQuickPhrasePanelAction)),
-                arrayOf(
-                    KeyDef.Popup.Menu(
-                        arrayOf(
-                            KeyDef.Popup.Menu.Item(
-                                "QuickPhrase",
-                                R.drawable.ic_baseline_format_quote_24,
-                                KeyAction.QuickPhraseAction
-                            ),
-                            KeyDef.Popup.Menu.Item(
-                                "Emoji",
-                                R.drawable.ic_baseline_tag_faces_24,
-                                KeyAction.PickerSwitchAction()
-                            ),
-                            KeyDef.Popup.Menu.Item(
-                                "Unicode",
-                                R.drawable.ic_logo_unicode,
-                                KeyAction.UnicodeAction
-                            )
+        private fun nineKeyClearDef(percentWidth: Float, clearLabel: String): KeyDef = KeyDef(
+            KeyDef.Appearance.Text(
+                displayText = clearLabel,
+                textSize = 15f,
+                textStyle = Typeface.BOLD,
+                percentWidth = percentWidth,
+                variant = KeyDef.Appearance.Variant.Alternative,
+                viewId = R.id.button_nine_key_clear
+            ),
+            setOf(KeyDef.Behavior.Press(KeyAction.ClearInputFieldAction))
+        )
+
+        private fun nineKeyPhraseDef(percentWidth: Float, phraseLabel: String): KeyDef = KeyDef(
+            KeyDef.Appearance.Text(
+                displayText = phraseLabel,
+                textSize = 15f,
+                textStyle = Typeface.BOLD,
+                percentWidth = percentWidth,
+                variant = KeyDef.Appearance.Variant.Alternative,
+                viewId = R.id.button_nine_key_phrase
+            ),
+            setOf(KeyDef.Behavior.Press(KeyAction.OpenQuickPhrasePanelAction)),
+            arrayOf(
+                KeyDef.Popup.Menu(
+                    arrayOf(
+                        KeyDef.Popup.Menu.Item(
+                            "QuickPhrase",
+                            R.drawable.ic_baseline_format_quote_24,
+                            KeyAction.QuickPhraseAction
+                        ),
+                        KeyDef.Popup.Menu.Item(
+                            "Emoji",
+                            R.drawable.ic_baseline_tag_faces_24,
+                            KeyAction.PickerSwitchAction()
+                        ),
+                        KeyDef.Popup.Menu.Item(
+                            "Unicode",
+                            R.drawable.ic_logo_unicode,
+                            KeyAction.UnicodeAction
                         )
                     )
                 )
             )
+        )
+
+        /**
+         * Tablet dual-zone 9-key layout: independent direct-commit numeric keypad on one side
+         * + complete 9-key pinyin keypad with dynamic syllable sidebar on the other side.
+         */
+        fun nineKeyDualLayout(context: Context, numberOnLeft: Boolean): List<List<KeyDef>> {
+            val splitLabel = context.getString(R.string.nine_key_split)
+            val clearLabel = context.getString(R.string.nine_key_clear)
+            val phraseLabel = context.getString(R.string.nine_key_phrase)
+
+            val numRows = listOf(
+                listOf(
+                    directCommitNumKey("1"),
+                    directCommitNumKey("2"),
+                    directCommitNumKey("3"),
+                    directCommitNumKey("+", variant = KeyDef.Appearance.Variant.Alternative)
+                ),
+                listOf(
+                    directCommitNumKey("4"),
+                    directCommitNumKey("5"),
+                    directCommitNumKey("6"),
+                    directCommitNumKey("-", variant = KeyDef.Appearance.Variant.Alternative)
+                ),
+                listOf(
+                    directCommitNumKey("7"),
+                    directCommitNumKey("8"),
+                    directCommitNumKey("9"),
+                    directCommitNumKey("×", "*", variant = KeyDef.Appearance.Variant.Alternative)
+                ),
+                listOf(
+                    directCommitNumKey(".", variant = KeyDef.Appearance.Variant.Alternative),
+                    directCommitNumKey("0"),
+                    directCommitNumKey("=", variant = KeyDef.Appearance.Variant.Alternative),
+                    directCommitNumKey("/", variant = KeyDef.Appearance.Variant.Alternative)
+                )
+            )
+
+            val t9Rows = listOf(
+                listOf(
+                    SpacerKey(NINE_KEY_DUAL_SIDEBAR_WIDTH),
+                    nineKey('1', splitLabel, "'", NINE_KEY_DUAL_COL_WIDTH),
+                    nineKey('2', "ABC", "ABC", NINE_KEY_DUAL_COL_WIDTH),
+                    nineKey('3', "DEF", "DEF", NINE_KEY_DUAL_COL_WIDTH),
+                    BackspaceKey(NINE_KEY_DUAL_ACTION_WIDTH)
+                ),
+                listOf(
+                    SpacerKey(NINE_KEY_DUAL_SIDEBAR_WIDTH),
+                    nineKey('4', "GHI", "GHI", NINE_KEY_DUAL_COL_WIDTH),
+                    nineKey('5', "JKL", "JKL", NINE_KEY_DUAL_COL_WIDTH),
+                    nineKey('6', "MNO", "MNO", NINE_KEY_DUAL_COL_WIDTH),
+                    nineKeyClearDef(NINE_KEY_DUAL_ACTION_WIDTH, clearLabel)
+                ),
+                listOf(
+                    SpacerKey(NINE_KEY_DUAL_SIDEBAR_WIDTH),
+                    nineKey('7', "PQRS", "PQRS", NINE_KEY_DUAL_COL_WIDTH),
+                    nineKey('8', "TUV", "TUV", NINE_KEY_DUAL_COL_WIDTH),
+                    nineKey('9', "WXYZ", "WXYZ", NINE_KEY_DUAL_COL_WIDTH),
+                    nineKeyPhraseDef(NINE_KEY_DUAL_ACTION_WIDTH, phraseLabel)
+                ),
+                listOf(
+                    LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, percentWidth = 0.12f),
+                    LanguageKey(0.09f),
+                    SpaceKey(percentWidth = 0.29f),
+                    ReturnKey(0.14f)
+                )
+            )
+
+            return (0..3).map { row ->
+                if (numberOnLeft) {
+                    numRows[row] + listOf(SpacerKey(NINE_KEY_DUAL_GAP_WIDTH)) + t9Rows[row]
+                } else {
+                    t9Rows[row] + listOf(SpacerKey(NINE_KEY_DUAL_GAP_WIDTH)) + numRows[row]
+                }
+            }
+        }
+
+        private fun nineKeyLayout(context: Context): List<List<KeyDef>> {
+            val splitLabel = context.getString(R.string.nine_key_split)
+            val clearLabel = context.getString(R.string.nine_key_clear)
+            val phraseLabel = context.getString(R.string.nine_key_phrase)
+            val clearOrResetKey = nineKeyClearDef(NINE_KEY_ACTION_WIDTH, clearLabel)
+            val phraseKey = nineKeyPhraseDef(NINE_KEY_ACTION_WIDTH, phraseLabel)
             return listOf(
                 listOf(
                     nineKey('1', splitLabel, "'"),
@@ -219,6 +396,194 @@ class TextKeyboard private constructor(
                     ReturnKey(0.18f)
                 )
             )
+        }
+
+        private fun numberRowKeys(split: Boolean): List<KeyDef> {
+            val digits = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+            if (!split) {
+                return digits.map { d ->
+                    KeyDef(
+                        KeyDef.Appearance.Text(
+                            displayText = d,
+                            textSize = 18f,
+                            percentWidth = 0.1f,
+                            variant = KeyDef.Appearance.Variant.Normal
+                        ),
+                        setOf(KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(d))),
+                        arrayOf(KeyDef.Popup.Preview(d))
+                    )
+                }
+            }
+            return digits.take(5).map { d ->
+                KeyDef(
+                    KeyDef.Appearance.Text(displayText = d, textSize = 17f, percentWidth = 0.08f),
+                    setOf(KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(d))),
+                    arrayOf(KeyDef.Popup.Preview(d))
+                )
+            } + listOf(SpacerKey(SPLIT_GAP_WIDTH)) + digits.drop(5).map { d ->
+                KeyDef(
+                    KeyDef.Appearance.Text(displayText = d, textSize = 17f, percentWidth = 0.08f),
+                    setOf(KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(d))),
+                    arrayOf(KeyDef.Popup.Preview(d))
+                )
+            }
+        }
+
+        fun buildStandardLayout(
+            showNumberRow: Boolean = false,
+            bottomRowPreset: BottomRowLayoutPreset = BottomRowLayoutPreset.Standard,
+            applyCustom: Boolean = true
+        ): List<List<KeyDef>> {
+            val bottomRow = when (bottomRowPreset) {
+                BottomRowLayoutPreset.Standard -> listOf(
+                    LayoutSwitchKey("?123", ""),
+                    CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative),
+                    LanguageKey(),
+                    SpaceKey(),
+                    SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Alternative),
+                    ReturnKey()
+                )
+                BottomRowLayoutPreset.PunctuationRight -> listOf(
+                    LayoutSwitchKey("?123", ""),
+                    LanguageKey(),
+                    SpaceKey(),
+                    CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative),
+                    SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Alternative),
+                    ReturnKey()
+                )
+                BottomRowLayoutPreset.CompactSpace -> listOf(
+                    LayoutSwitchKey("?123", "", percentWidth = 0.13f),
+                    LanguageKey(0.09f),
+                    SpaceKey(),
+                    SymbolKey(".", 0.09f, KeyDef.Appearance.Variant.Alternative),
+                    ReturnKey(0.14f)
+                )
+            }
+            val core = Layout.dropLast(1) + listOf(bottomRow)
+            val rows = if (showNumberRow) listOf(numberRowKeys(split = false)) + core else core
+            return if (applyCustom) CustomKeyboardLayoutManager.applyOverrides(rows, isSplit = false) else rows
+        }
+
+        fun buildSplitLayout(
+            commaPeriodBottom: Boolean = true,
+            redundantMode: SplitMiddleRedundantMode = SplitMiddleRedundantMode.FG,
+            showNumberRow: Boolean = false,
+            applyCustom: Boolean = true
+        ): List<List<KeyDef>> {
+            val row1RightWidth = if (redundantMode == SplitMiddleRedundantMode.TGB) 0.40f / 6f else 0.08f
+            val row1 = buildList {
+                add(AlphabetKey("Q", "1", percentWidth = 0.08f))
+                add(AlphabetKey("W", "2", percentWidth = 0.08f))
+                add(AlphabetKey("E", "3", percentWidth = 0.08f))
+                add(AlphabetKey("R", "4", percentWidth = 0.08f))
+                add(AlphabetKey("T", "5", percentWidth = 0.08f))
+                add(SpacerKey(SPLIT_GAP_WIDTH))
+                if (redundantMode == SplitMiddleRedundantMode.TGB) {
+                    add(AlphabetKey("T", "5", percentWidth = row1RightWidth))
+                }
+                add(AlphabetKey("Y", "6", percentWidth = row1RightWidth))
+                add(AlphabetKey("U", "7", percentWidth = row1RightWidth))
+                add(AlphabetKey("I", "8", percentWidth = row1RightWidth))
+                add(AlphabetKey("O", "9", percentWidth = row1RightWidth))
+                add(AlphabetKey("P", "0", percentWidth = row1RightWidth))
+            }
+
+            val row2 = buildList {
+                add(AlphabetKey("A", "@", percentWidth = 0.08f))
+                add(AlphabetKey("S", "*", percentWidth = 0.08f))
+                add(AlphabetKey("D", "+", percentWidth = 0.08f))
+                add(AlphabetKey("F", "-", percentWidth = 0.08f))
+                add(AlphabetKey("G", "=", percentWidth = 0.08f))
+                add(SpacerKey(SPLIT_GAP_WIDTH))
+                when (redundantMode) {
+                    SplitMiddleRedundantMode.Off -> {
+                        add(AlphabetKey("H", "/", percentWidth = 0.085f))
+                        add(AlphabetKey("J", "#", percentWidth = 0.085f))
+                        add(AlphabetKey("K", "(", percentWidth = 0.085f))
+                        add(AlphabetKey("L", ")", percentWidth = 0.085f))
+                        add(SpacerKey(0.06f))
+                    }
+                    SplitMiddleRedundantMode.G, SplitMiddleRedundantMode.TGB -> {
+                        add(AlphabetKey("G", "=", percentWidth = 0.08f))
+                        add(AlphabetKey("H", "/", percentWidth = 0.08f))
+                        add(AlphabetKey("J", "#", percentWidth = 0.08f))
+                        add(AlphabetKey("K", "(", percentWidth = 0.08f))
+                        add(AlphabetKey("L", ")", percentWidth = 0.08f))
+                    }
+                    SplitMiddleRedundantMode.FG -> {
+                        val w = 0.40f / 6f
+                        add(AlphabetKey("F", "-", percentWidth = w))
+                        add(AlphabetKey("G", "=", percentWidth = w))
+                        add(AlphabetKey("H", "/", percentWidth = w))
+                        add(AlphabetKey("J", "#", percentWidth = w))
+                        add(AlphabetKey("K", "(", percentWidth = w))
+                        add(AlphabetKey("L", ")", percentWidth = w))
+                    }
+                }
+            }
+
+            val row3 = buildList {
+                add(CapsKey(0.09f))
+                add(AlphabetKey("Z", "'", percentWidth = 0.062f))
+                add(AlphabetKey("X", ":", percentWidth = 0.062f))
+                add(AlphabetKey("C", "\"", percentWidth = 0.062f))
+                add(AlphabetKey("V", "?", percentWidth = 0.062f))
+                add(AlphabetKey("B", "!", percentWidth = 0.062f))
+                add(SpacerKey(SPLIT_GAP_WIDTH))
+                if (commaPeriodBottom) {
+                    if (redundantMode == SplitMiddleRedundantMode.TGB) {
+                        add(AlphabetKey("B", "!", percentWidth = 0.095f))
+                        add(AlphabetKey("N", "~", percentWidth = 0.095f))
+                        add(AlphabetKey("M", "\\", percentWidth = 0.095f))
+                        add(BackspaceKey(0.115f))
+                    } else {
+                        add(AlphabetKey("N", "~", percentWidth = 0.13f))
+                        add(AlphabetKey("M", "\\", percentWidth = 0.13f))
+                        add(BackspaceKey(0.14f))
+                    }
+                } else {
+                    if (redundantMode == SplitMiddleRedundantMode.TGB) {
+                        add(AlphabetKey("B", "!", percentWidth = 0.065f))
+                        add(AlphabetKey("N", "~", percentWidth = 0.065f))
+                        add(AlphabetKey("M", "\\", percentWidth = 0.065f))
+                        add(CommaKey(0.055f, KeyDef.Appearance.Variant.Alternative))
+                        add(SymbolKey(".", 0.055f, KeyDef.Appearance.Variant.Alternative))
+                        add(BackspaceKey(0.095f))
+                    } else {
+                        add(AlphabetKey("N", "~", percentWidth = 0.08f))
+                        add(AlphabetKey("M", "\\", percentWidth = 0.08f))
+                        add(CommaKey(0.07f, KeyDef.Appearance.Variant.Alternative))
+                        add(SymbolKey(".", 0.07f, KeyDef.Appearance.Variant.Alternative))
+                        add(BackspaceKey(0.10f))
+                    }
+                }
+            }
+
+            val row4 = if (commaPeriodBottom) {
+                listOf(
+                    LayoutSwitchKey("?123", "", percentWidth = 0.09f),
+                    LanguageKey(0.07f),
+                    CommaKey(0.07f, KeyDef.Appearance.Variant.Alternative),
+                    SpaceKey(percentWidth = 0.17f),
+                    SpacerKey(SPLIT_GAP_WIDTH),
+                    SpaceKey(percentWidth = 0.19f, viewId = R.id.button_space_right),
+                    SymbolKey(".", 0.07f, KeyDef.Appearance.Variant.Alternative),
+                    ReturnKey(0.14f)
+                )
+            } else {
+                listOf(
+                    LayoutSwitchKey("?123", "", percentWidth = 0.11f),
+                    LanguageKey(0.08f),
+                    SpaceKey(percentWidth = 0.21f),
+                    SpacerKey(SPLIT_GAP_WIDTH),
+                    SpaceKey(percentWidth = 0.24f, viewId = R.id.button_space_right),
+                    ReturnKey(0.16f)
+                )
+            }
+
+            val core = listOf(row1, row2, row3, row4)
+            val rows = if (showNumberRow) listOf(numberRowKeys(split = true)) + core else core
+            return if (applyCustom) CustomKeyboardLayoutManager.applyOverrides(rows, isSplit = true) else rows
         }
 
         val Layout: List<List<KeyDef>> = listOf(
@@ -528,9 +893,19 @@ class TextKeyboard private constructor(
 
     private fun updateLangSwitchKey(visible: Boolean) {
         lang.visibility = if (visible) View.VISIBLE else View.GONE
-        if (splitLayout) {
-            val baseSpace = if (languageLayout.isScript && languageLayout.rows.size != 3) 0.13f else 0.21f
-            val targetWidth = if (visible) baseSpace else baseSpace + 0.08f
+        val targetWidth = when {
+            layoutConfig.isNineKeyDual -> if (visible) 0.29f else 0.38f
+            splitLayout -> {
+                val (baseSpace, langWidth) = when {
+                    languageLayout.isScript && languageLayout.rows.size != 3 -> 0.13f to 0.08f
+                    layoutConfig.splitCommaPeriodBottom -> 0.17f to 0.07f
+                    else -> 0.21f to 0.08f
+                }
+                if (visible) baseSpace else baseSpace + langWidth
+            }
+            else -> null
+        }
+        if (targetWidth != null) {
             (space.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)?.let { lp ->
                 if (lp.matchConstraintPercentWidth != targetWidth) {
                     lp.matchConstraintPercentWidth = targetWidth
@@ -557,6 +932,7 @@ class TextKeyboard private constructor(
     }
 
     private fun updatePunctuationKeys() {
+        if (languageLayout == LanguageLayout.NineKeyPinyin) return
         textKeys.forEach {
             if (it is NineKeyView ||
                 it.id == R.id.button_nine_key_clear ||

@@ -67,6 +67,8 @@ install(FILES "haoke-pinyin-t9.conf"
 install(FILES
         "default.yaml"
         "haoke_pinyin_t9.schema.yaml"
+        "haoke_pinyin_t9.dict.yaml"
+        "haoke_t9_predict.tsv"
         "rime-essay/essay.txt"
         "rime-prelude/key_bindings.yaml"
         "rime-prelude/punctuation.yaml"

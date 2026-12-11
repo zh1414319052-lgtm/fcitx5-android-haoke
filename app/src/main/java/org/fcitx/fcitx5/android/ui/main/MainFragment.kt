@@ -91,7 +91,8 @@ class MainFragment : Fragment() {
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         group(
             destination(R.string.input_methods, R.drawable.ic_baseline_language_24, SettingsRoute.InputMethodList, R.string.ui_home_im_summary),
-            destination(R.string.language_extensions, R.drawable.ic_baseline_extension_24, SettingsRoute.Extensions, R.string.ui_home_extension_summary)
+            destination(R.string.language_extensions, R.drawable.ic_baseline_extension_24, SettingsRoute.Extensions, R.string.ui_home_extension_summary),
+            destination(R.string.rime_import_title, R.drawable.ic_baseline_library_books_24, SettingsRoute.RimeImport, R.string.rime_import_home_summary)
         )
         content.addView(SettingsUi.section(context, R.string.ui_appearance))
         content.addView(LinearLayout(context).apply {
@@ -100,6 +101,7 @@ class MainFragment : Fragment() {
             addView(destination(R.string.virtual_keyboard, R.drawable.ic_baseline_keyboard_24, SettingsRoute.VirtualKeyboard), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(6) })
         })
         group(
+            destination(R.string.layout_editor_title, R.drawable.ic_baseline_edit_24, SettingsRoute.KeyboardLayoutEditor, R.string.layout_editor_home_summary),
             destination(R.string.candidates_window, R.drawable.ic_baseline_list_alt_24, SettingsRoute.CandidatesWindow),
             destination(R.string.clipboard, R.drawable.ic_clipboard, SettingsRoute.Clipboard),
             destination(R.string.emoji_and_symbols, R.drawable.ic_baseline_emoji_symbols_24, SettingsRoute.Symbol)

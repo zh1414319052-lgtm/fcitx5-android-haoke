@@ -187,6 +187,12 @@ sealed class SettingsRoute : Parcelable {
     @Serializable
     data object CustomShuangpin : SettingsRoute()
 
+    @Serializable
+    data object RimeImport : SettingsRoute()
+
+    @Serializable
+    data object KeyboardLayoutEditor : SettingsRoute()
+
     companion object {
         fun createGraph(controller: NavController) = controller.createGraph(Index) {
             val ctx = controller.context
@@ -266,6 +272,12 @@ sealed class SettingsRoute : Parcelable {
             fragment<PinyinCustomPhraseFragment, PinyinCustomPhrase>()
             fragment<CustomShuangpinFragment, CustomShuangpin> {
                 label = ctx.getString(R.string.custom_shuangpin_title)
+            }
+            fragment<RimeImportFragment, RimeImport> {
+                label = ctx.getString(R.string.rime_import_title)
+            }
+            fragment<KeyboardLayoutEditorFragment, KeyboardLayoutEditor> {
+                label = ctx.getString(R.string.layout_editor_title)
             }
         }
     }

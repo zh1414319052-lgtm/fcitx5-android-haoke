@@ -15,10 +15,18 @@ class CandidateViewHolder(val ui: CandidateItemUi) : RecyclerView.ViewHolder(ui.
     var candidate: CandidateWord = CandidateWord.Empty
         private set
 
-    fun update(newIndex: Int, newCandidate: CandidateWord) {
+    private var lastHidePurePinyinComment: Boolean = false
+
+    fun update(
+        newIndex: Int,
+        newCandidate: CandidateWord,
+        hidePurePinyinComment: Boolean = false
+    ) {
         idx = newIndex
-        if (candidate != newCandidate) {
+        if (candidate != newCandidate || lastHidePurePinyinComment != hidePurePinyinComment) {
             candidate = newCandidate
+            lastHidePurePinyinComment = hidePurePinyinComment
+            ui.hidePurePinyinComment = hidePurePinyinComment
             ui.updateCandidate(newCandidate)
         }
     }

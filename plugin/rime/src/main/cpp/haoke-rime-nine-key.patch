@@ -1,16 +1,33 @@
 diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
-index cdaaa3d..79dcf44 100644
+index cdaaa3d..3046f49 100644
 --- a/src/rimeengine.cpp
 +++ b/src/rimeengine.cpp
-@@ -37,6 +37,7 @@
+@@ -24,6 +24,7 @@
+ #include <fcitx-utils/misc.h>
+ #include <fcitx-utils/standardpaths.h>
+ #include <fcitx-utils/stringutils.h>
++#include <fcitx-utils/utf8.h>
+ #include <fcitx/action.h>
+ #include <fcitx/addoninstance.h>
+ #include <fcitx/candidatelist.h>
+@@ -37,6 +38,8 @@
  #include <fcitx/statusarea.h>
  #include <fcitx/userinterface.h>
  #include <fcitx/userinterfacemanager.h>
 +#include <fstream>
++#include <iterator>
  #include <list>
  #include <memory>
  #include <rime_api.h>
-@@ -175,9 +176,69 @@ private:
+@@ -45,6 +48,7 @@
+ #include <string_view>
+ #include <thread>
+ #include <unordered_map>
++#include <unordered_set>
+ #include <utility>
+ #include <vector>
+ 
+@@ -175,9 +179,69 @@ private:
  
  bool RimeEngine::firstRun_ = true;
  
@@ -80,7 +97,7 @@ index cdaaa3d..79dcf44 100644
        sessionPool_(this, getSharedStatePolicy()) {
      if constexpr (isAndroid() || isApple()) {
          const auto &sp = StandardPaths::global();
-@@ -190,9 +251,13 @@ RimeEngine::RimeEngine(Instance *instance)
+@@ -190,9 +254,13 @@ RimeEngine::RimeEngine(Instance *instance)
      } else {
          sharedDataDir_ = RIME_DATA_DIR;
      }
@@ -94,7 +111,7 @@ index cdaaa3d..79dcf44 100644
      imAction_->setMenu(&schemaMenu_);
      eventDispatcher_.attach(&instance_->eventLoop());
      separatorAction_.setSeparator(true);
-@@ -235,6 +300,7 @@ RimeEngine::RimeEngine(Instance *instance)
+@@ -235,6 +303,7 @@ RimeEngine::RimeEngine(Instance *instance)
  }
  
  RimeEngine::~RimeEngine() {
@@ -102,7 +119,7 @@ index cdaaa3d..79dcf44 100644
      factory_.unregister();
      try {
          api_->finalize();
-@@ -245,6 +311,7 @@ RimeEngine::~RimeEngine() {
+@@ -245,6 +314,7 @@ RimeEngine::~RimeEngine() {
  
  void RimeEngine::rimeStart(bool fullcheck) {
      RIME_DEBUG() << "Rime Start (fullcheck: " << fullcheck << ")";
@@ -110,7 +127,7 @@ index cdaaa3d..79dcf44 100644
  
      auto userDir =
          StandardPaths::global().userDirectory(StandardPathsType::PkgData) /
-@@ -302,6 +369,40 @@ void RimeEngine::rimeStart(bool fullcheck) {
+@@ -302,6 +372,142 @@ void RimeEngine::rimeStart(bool fullcheck) {
      }
  }
  
@@ -148,10 +165,112 @@ index cdaaa3d..79dcf44 100644
 +    }
 +}
 +
++void RimeEngine::ensureNineKeyPredictionsLoaded() {
++    if (nineKeyPredictLoaded_) {
++        return;
++    }
++    nineKeyPredictLoaded_ = true;
++    const auto path = sharedDataDir_ + "/haoke_t9_predict.tsv";
++    std::ifstream in(path);
++    if (!in) {
++        return;
++    }
++    std::string line;
++    while (std::getline(in, line)) {
++        if (!line.empty() && line.back() == '\r') {
++            line.pop_back();
++        }
++        if (line.size() < 5 || line[1] != '\t') {
++            continue;
++        }
++        const char mode = line[0];
++        const auto tab2 = line.find('\t', 2);
++        if (tab2 == std::string::npos || tab2 <= 2) {
++            continue;
++        }
++        std::string prefix = line.substr(2, tab2 - 2);
++        std::vector<std::string> cands;
++        size_t start = tab2 + 1;
++        while (start < line.size()) {
++            const auto comma = line.find(',', start);
++            const size_t end = (comma == std::string::npos) ? line.size() : comma;
++            if (end > start) {
++                cands.emplace_back(line.substr(start, end - start));
++            }
++            if (comma == std::string::npos) {
++                break;
++            }
++            start = comma + 1;
++        }
++        if (cands.empty()) {
++            continue;
++        }
++        if (mode == 'T') {
++            nineKeyPredictTrad_.emplace(std::move(prefix), std::move(cands));
++        } else if (mode == 'S') {
++            nineKeyPredictSimp_.emplace(std::move(prefix), std::move(cands));
++        }
++    }
++}
++
++std::vector<std::string>
++RimeEngine::nineKeyPredictions(const std::string &committedText) {
++    std::vector<std::string> results;
++    if (committedText.empty() ||
++        utf8::lengthValidated(committedText) == utf8::INVALID_LENGTH) {
++        return results;
++    }
++    ensureNineKeyPredictionsLoaded();
++    const auto &primaryMap =
++        nineKeyTraditional_ ? nineKeyPredictTrad_ : nineKeyPredictSimp_;
++    const auto &fallbackMap =
++        nineKeyTraditional_ ? nineKeyPredictSimp_ : nineKeyPredictTrad_;
++    if (primaryMap.empty() && fallbackMap.empty()) {
++        return results;
++    }
++    std::vector<size_t> charStarts;
++    for (auto it = committedText.begin(); it != committedText.end();
++         it = utf8::nextChar(it)) {
++        charStarts.push_back(
++            static_cast<size_t>(std::distance(committedText.begin(), it)));
++    }
++    if (charStarts.empty()) {
++        return results;
++    }
++    // Only predict after non-ASCII (CJK) commits, not punctuation/ASCII.
++    const unsigned char lastLead =
++        static_cast<unsigned char>(committedText[charStarts.back()]);
++    if (lastLead < 0x80) {
++        return results;
++    }
++    std::unordered_set<std::string> seen;
++    constexpr size_t maxResults = 12;
++    auto appendFrom = [&](const auto &table, const std::string &key) {
++        auto it = table.find(key);
++        if (it == table.end()) {
++            return;
++        }
++        for (const auto &word : it->second) {
++            if (results.size() >= maxResults) {
++                return;
++            }
++            if (seen.insert(word).second) {
++                results.push_back(word);
++            }
++        }
++    };
++    const auto &table = !primaryMap.empty() ? primaryMap : fallbackMap;
++    if (charStarts.size() >= 2) {
++        appendFrom(table, committedText.substr(charStarts[charStarts.size() - 2]));
++    }
++    appendFrom(table, committedText.substr(charStarts.back()));
++    return results;
++}
++
  void RimeEngine::updateAppOptions() {
      appOptions_.clear();
      RimeConfig config = {nullptr};
-@@ -340,6 +441,8 @@ void RimeEngine::updateConfig() {
+@@ -340,6 +546,8 @@ void RimeEngine::updateConfig() {
  
      rimeStart(false);
      instance_->inputContextManager().registerProperty("rimeState", &factory_);
@@ -160,7 +279,7 @@ index cdaaa3d..79dcf44 100644
      updateSchemaMenu();
      refreshSessionPoolPolicy();
  
-@@ -411,20 +514,28 @@ void RimeEngine::updateStatusArea(RimeSessionId session) {
+@@ -411,20 +619,28 @@ void RimeEngine::updateStatusArea(RimeSessionId session) {
          });
  }
  
@@ -194,7 +313,7 @@ index cdaaa3d..79dcf44 100644
          switch (*config_.switchInputMethodBehavior) {
          case SwitchInputMethodBehavior::Clear:
              break;
-@@ -443,11 +554,11 @@ void RimeEngine::deactivate(const InputMethodEntry &entry,
+@@ -443,11 +659,11 @@ void RimeEngine::deactivate(const InputMethodEntry &entry,
  }
  
  void RimeEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
@@ -208,7 +327,7 @@ index cdaaa3d..79dcf44 100644
          if (event.key().checkKeyList(*config_.deploy)) {
              deploy();
              event.filterAndAccept();
-@@ -459,16 +570,30 @@ void RimeEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
+@@ -459,16 +675,30 @@ void RimeEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
              return;
          }
      }
@@ -242,7 +361,7 @@ index cdaaa3d..79dcf44 100644
      state->clear();
      instance_->resetCompose(inputContext);
      inputContext->inputPanel().reset();
-@@ -566,35 +691,49 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -566,35 +796,49 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
  }
  
  RimeState *RimeEngine::state(InputContext *ic) {
@@ -300,7 +419,7 @@ index cdaaa3d..79dcf44 100644
      if (state) {
          state->getStatus([&result](const RimeStatus &status) {
              if (status.is_disabled) {
-@@ -611,12 +750,15 @@ std::string RimeEngine::subModeIconImpl(const InputMethodEntry & /*unused*/,
+@@ -611,12 +855,15 @@ std::string RimeEngine::subModeIconImpl(const InputMethodEntry & /*unused*/,
  
  void RimeEngine::releaseAllSession(bool snapshot) {
      instance_->inputContextManager().foreach([&](InputContext *ic) {
@@ -318,34 +437,39 @@ index cdaaa3d..79dcf44 100644
      });
  }
 diff --git a/src/rimeengine.h b/src/rimeengine.h
-index a87c78b..7457f91 100644
+index a87c78b..cbaf6c5 100644
 --- a/src/rimeengine.h
 +++ b/src/rimeengine.h
-@@ -153,6 +153,9 @@ public:
+@@ -153,6 +153,10 @@ public:
      void rimeStart(bool fullcheck);
  
      RimeState *state(InputContext *ic);
 +    bool prepareNineKeySchema();
 +    bool nineKeyTraditional() const { return nineKeyTraditional_; }
 +    void toggleNineKeyTraditional(InputContext *ic);
++    std::vector<std::string> nineKeyPredictions(const std::string &committedText);
      RimeSessionPool &sessionPool() { return sessionPool_; }
  
  #ifndef FCITX_RIME_NO_DBUS
-@@ -182,6 +185,7 @@ private:
+@@ -182,6 +186,8 @@ private:
      void refreshStatusArea(RimeSessionId session);
      void updateStatusArea(RimeSessionId session);
      void refreshSessionPoolPolicy();
 +    RimeState *state(InputContext *ic, bool nineKey);
++    void ensureNineKeyPredictionsLoaded();
      PropertyPropagatePolicy getSharedStatePolicy();
  
      bool constructed_ = false;
-@@ -195,9 +199,13 @@ private:
+@@ -195,9 +201,16 @@ private:
      uint64_t allowNotificationUntil_ = 0;
      std::string allowNotificationType_;
      FactoryFor<RimeState> factory_;
 +    FactoryFor<RimeState> nineKeyFactory_;
 +    bool nineKeySchemaReady_ = false;
 +    bool nineKeyTraditional_ = false;
++    bool nineKeyPredictLoaded_ = false;
++    std::unordered_map<std::string, std::vector<std::string>> nineKeyPredictSimp_;
++    std::unordered_map<std::string, std::vector<std::string>> nineKeyPredictTrad_;
      bool needRefreshAppOption_ = false;
  
      std::unique_ptr<Action> imAction_;
@@ -354,10 +478,10 @@ index a87c78b..7457f91 100644
      SimpleAction deployAction_;
      SimpleAction syncAction_;
 diff --git a/src/rimestate.cpp b/src/rimestate.cpp
-index 3f71019..8bf36ad 100644
+index 3f71019..e2eaabe 100644
 --- a/src/rimestate.cpp
 +++ b/src/rimestate.cpp
-@@ -48,15 +48,117 @@ bool emptyExceptAux(const InputPanel &inputPanel) {
+@@ -48,15 +48,139 @@ bool emptyExceptAux(const InputPanel &inputPanel) {
             (!inputPanel.candidateList() || inputPanel.candidateList()->empty());
  }
  
@@ -445,6 +569,28 @@ index 3f71019..8bf36ad 100644
 +    return pos;
 +}
 +
++class NineKeyPredictionWord : public CandidateWord {
++public:
++    NineKeyPredictionWord(RimeEngine *engine, std::string word)
++        : engine_(engine), word_(std::move(word)) {
++        setText(Text{word_});
++    }
++
++    void select(InputContext *inputContext) const override {
++        if (!inputContext) {
++            return;
++        }
++        inputContext->commitString(word_);
++        if (auto *state = engine_->state(inputContext)) {
++            state->showNineKeyPredictions(inputContext, word_);
++        }
++    }
++
++private:
++    RimeEngine *engine_;
++    std::string word_;
++};
++
  } // namespace
  
 -RimeState::RimeState(RimeEngine *engine, InputContext &ic)
@@ -477,11 +623,12 @@ index 3f71019..8bf36ad 100644
          auto [sessionHolder, isNewSession] =
              engine_->sessionPool().requestSession(&ic_);
          session_ = sessionHolder;
-@@ -75,11 +177,139 @@ RimeSessionId RimeState::session(bool requestNewSession) {
+@@ -75,11 +199,140 @@ RimeSessionId RimeState::session(bool requestNewSession) {
  }
  
  void RimeState::clear() {
 -    if (auto session = this->session()) {
++    showingNineKeyPrediction_ = false;
 +    pendingNineKeySyllable_.clear();
 +    if (auto session = this->session(!nineKey_)) {
          engine_->api()->clear_composition(session);
@@ -618,7 +765,7 @@ index 3f71019..8bf36ad 100644
  void RimeState::activate() { maybeSyncProgramNameToSession(); }
  
  std::string RimeState::subMode() {
-@@ -156,6 +386,33 @@ void RimeState::selectSchema(const std::string &schema) {
+@@ -156,6 +409,34 @@ void RimeState::selectSchema(const std::string &schema) {
  void RimeState::keyEvent(KeyEvent &event) {
      changedOptions_.clear();
      auto *ic = event.inputContext();
@@ -647,17 +794,86 @@ index 3f71019..8bf36ad 100644
 +        }
 +        if (!event.isRelease()) {
 +            pendingNineKeySyllable_.clear();
++            showingNineKeyPrediction_ = false;
 +        }
 +    }
      // For key-release, composeResult will always be empty string, which feed
      // into engine directly.
      std::string composeResult;
-@@ -437,7 +694,10 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
+@@ -220,14 +501,22 @@ void RimeState::keyEvent(KeyEvent &event) {
+         }
+     }
+ 
++    std::string committedText;
+     RIME_STRUCT(RimeCommit, commit);
+     if (api->get_commit(session, &commit)) {
++        if (commit.text) {
++            committedText = commit.text;
++        }
+         ic->commitString(commit.text);
+         api->free_commit(&commit);
+         engine_->instance()->resetCompose(ic);
+     }
+ 
+     updateUI(ic, event.isRelease());
++    if (nineKey_ && !event.isRelease() && !committedText.empty() &&
++        emptyExceptAux(ic->inputPanel())) {
++        showNineKeyPredictions(ic, committedText);
++    }
+     if (!event.isRelease() && !lastSchema.empty() &&
+         lastSchema == currentSchema() && ic->inputPanel().empty() &&
+         !changedOptions_.empty()) {
+@@ -250,12 +539,20 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
+     } else {
+         api->select_candidate_on_current_page(session, idx);
+     }
++    std::string committedText;
+     RIME_STRUCT(RimeCommit, commit);
+     if (api->get_commit(session, &commit)) {
++        if (commit.text) {
++            committedText = commit.text;
++        }
+         inputContext->commitString(commit.text);
+         api->free_commit(&commit);
+     }
+     updateUI(inputContext, false);
++    if (nineKey_ && !committedText.empty() &&
++        emptyExceptAux(inputContext->inputPanel())) {
++        showNineKeyPredictions(inputContext, committedText);
++    }
+ }
+ 
+ #ifndef FCITX_RIME_NO_DELETE_CANDIDATE
+@@ -437,7 +734,34 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
      }
  }
  
 -void RimeState::release() { session_.reset(); }
++void RimeState::showNineKeyPredictions(InputContext *ic,
++                                       const std::string &committedText) {
++    if (!nineKey_ || !ic) {
++        return;
++    }
++    auto preds = engine_->nineKeyPredictions(committedText);
++    ic->inputPanel().reset();
++    if (preds.empty()) {
++        showingNineKeyPrediction_ = false;
++        ic->updateUserInterface(UserInterfaceComponent::InputPanel);
++        return;
++    }
++    auto candidateList = std::make_unique<CommonCandidateList>();
++    for (const auto &word : preds) {
++        candidateList->append<NineKeyPredictionWord>(engine_, word);
++    }
++    candidateList->setPageSize(static_cast<int>(preds.size()));
++    candidateList->setCursorIncludeUnselected(true);
++    ic->inputPanel().setCandidateList(std::move(candidateList));
++    showingNineKeyPrediction_ = true;
++    ic->updateUserInterface(UserInterfaceComponent::InputPanel);
++}
++
 +void RimeState::release() {
++    showingNineKeyPrediction_ = false;
 +    pendingNineKeySyllable_.clear();
 +    session_.reset();
 +}
@@ -665,7 +881,7 @@ index 3f71019..8bf36ad 100644
  void RimeState::commitInput(InputContext *ic) {
      if (auto *api = engine_->api()) {
 diff --git a/src/rimestate.h b/src/rimestate.h
-index 4c6b2f6..e7c3a0e 100644
+index 4c6b2f6..2d416d3 100644
 --- a/src/rimestate.h
 +++ b/src/rimestate.h
 @@ -26,7 +26,7 @@ class RimeEngine;
@@ -677,7 +893,16 @@ index 4c6b2f6..e7c3a0e 100644
  
      virtual ~RimeState();
  
-@@ -59,11 +59,15 @@ public:
+@@ -40,6 +40,8 @@ public:
+     bool getStatus(const std::function<void(const RimeStatus &)> &);
+     void updatePreedit(InputContext *ic, const RimeContext &context);
+     void updateUI(InputContext *ic, bool keyRelease);
++    void showNineKeyPredictions(InputContext *ic,
++                                const std::string &committedText);
+     void release();
+     void commitInput(InputContext *ic);
+     void commitComposing(InputContext *ic);
+@@ -59,11 +61,16 @@ public:
  
  private:
      void maybeSyncProgramNameToSession();
@@ -689,6 +914,7 @@ index 4c6b2f6..e7c3a0e 100644
      RimeEngine *engine_;
      InputContext &ic_;
 +    const bool nineKey_;
++    bool showingNineKeyPrediction_ = false;
 +    std::string pendingNineKeySyllable_;
      std::shared_ptr<RimeSessionHolder> session_;
  

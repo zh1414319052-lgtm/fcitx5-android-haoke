@@ -5,7 +5,10 @@
 package org.fcitx.fcitx5.android.data.theme
 
 import android.content.res.Configuration
+import android.graphics.drawable.Drawable
 import android.os.Build
+import java.util.TimeZone
+import kotlin.random.Random
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
@@ -69,6 +72,42 @@ object ThemeManager {
         }
 
     private var isDarkMode = false
+    private var carouselShowCounter = 0
+    private var lastRandomIndex = -1
+
+    fun resolveBackgroundDrawable(
+        theme: Theme,
+        keyBorder: Boolean,
+        advanceShow: Boolean
+    ): Drawable {
+        if (theme !is Theme.Custom) return theme.backgroundDrawable(keyBorder)
+        val all = theme.allBackgroundImages()
+        if (all.size <= 1 || theme.backgroundCarouselMode == BackgroundCarouselMode.Fixed) {
+            return theme.backgroundDrawable(keyBorder)
+        }
+        if (advanceShow && theme.backgroundCarouselMode == BackgroundCarouselMode.OnShow) {
+            carouselShowCounter++
+        }
+        val tzOffset = TimeZone.getDefault().getOffset(System.currentTimeMillis())
+        val dayIndex = (System.currentTimeMillis() + tzOffset) / 86_400_000L
+        val idx = theme.resolveBackgroundIndex(
+            showCounter = carouselShowCounter,
+            dayIndex = dayIndex,
+            randomIndex = { total ->
+                if (!advanceShow && lastRandomIndex in 0 until total) {
+                    lastRandomIndex
+                } else {
+                    var picked = Random.nextInt(total)
+                    if (total > 1 && picked == lastRandomIndex) {
+                        picked = (picked + 1) % total
+                    }
+                    lastRandomIndex = picked
+                    picked
+                }
+            }
+        )
+        return theme.backgroundDrawableForIndex(idx, keyBorder)
+    }
 
     private val onChangeListeners = WeakHashSet<OnThemeChangeListener>()
 

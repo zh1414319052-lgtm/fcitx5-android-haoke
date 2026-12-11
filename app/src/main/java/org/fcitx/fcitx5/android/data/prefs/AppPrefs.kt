@@ -15,14 +15,18 @@ import org.fcitx.fcitx5.android.data.InputFeedbacks.InputFeedbackMode
 import org.fcitx.fcitx5.android.input.candidates.expanded.ExpandedCandidateStyle
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesMode
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesOrientation
+import org.fcitx.fcitx5.android.input.candidates.horizontal.CandidateItemWidthMode
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateMode
 import org.fcitx.fcitx5.android.input.keyboard.AutoLayoutMode
+import org.fcitx.fcitx5.android.input.keyboard.BottomRowLayoutPreset
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase
 import org.fcitx.fcitx5.android.input.keyboard.LangSwitchBehavior
 import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
+import org.fcitx.fcitx5.android.input.keyboard.SplitMiddleRedundantMode
 import org.fcitx.fcitx5.android.input.keyboard.SwipeSymbolDirection
 import org.fcitx.fcitx5.android.input.keyboard.TabletCompactDock
 import org.fcitx.fcitx5.android.input.keyboard.TabletLayoutMode
+import org.fcitx.fcitx5.android.input.keyboard.TabletNineKeyMode
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.EmojiModifier
 import org.fcitx.fcitx5.android.utils.DeviceUtil
@@ -215,6 +219,60 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             TabletCompactDock.Center
         ) { tabletKeyboardLayout.getValue() == TabletLayoutMode.Compact }
 
+        val tabletNineKeyMode = enumList(
+            R.string.tablet_nine_key_mode,
+            "tablet_nine_key_mode",
+            TabletNineKeyMode.LeftNumberRightT9
+        ) { tabletKeyboardLayout.getValue() != TabletLayoutMode.Off && tabletKeyboardLayout.getValue() != TabletLayoutMode.Compact }
+
+        val splitCommaPeriodBottom = switch(
+            R.string.split_comma_period_bottom,
+            "split_comma_period_bottom",
+            true
+        )
+
+        val splitMiddleRedundantKeys = enumList(
+            R.string.split_middle_redundant_keys,
+            "split_middle_redundant_keys",
+            SplitMiddleRedundantMode.FG
+        )
+
+        val nineKeyPreeditAsPinyin = switch(
+            R.string.nine_key_preedit_as_pinyin,
+            "nine_key_preedit_as_pinyin",
+            true
+        )
+
+        val nineKeyHideCandidatePinyin = switch(
+            R.string.nine_key_hide_candidate_pinyin,
+            "nine_key_hide_candidate_pinyin",
+            true
+        )
+
+        val showNumberRowOnTextKeyboard = switch(
+            R.string.show_number_row_on_text_keyboard,
+            "show_number_row_on_text_keyboard",
+            false
+        )
+
+        val bottomRowLayoutPreset = enumList(
+            R.string.bottom_row_layout_preset,
+            "bottom_row_layout_preset",
+            BottomRowLayoutPreset.Standard
+        )
+
+        val stylusOptimization = switch(
+            R.string.stylus_optimization,
+            "stylus_optimization",
+            true
+        )
+
+        val stylusHoverHighlight = switch(
+            R.string.stylus_hover_highlight,
+            "stylus_hover_highlight",
+            true
+        ) { stylusOptimization.getValue() }
+
         val keyboardHeightPercent: ManagedPreference.PInt
         val keyboardHeightPercentLandscape: ManagedPreference.PInt
 
@@ -284,6 +342,27 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             R.string.horizontal_candidate_style,
             "horizontal_candidate_style",
             HorizontalCandidateMode.AutoFillWidth
+        )
+        val candidateItemWidth = enumList(
+            R.string.candidate_item_width,
+            "candidate_item_width",
+            CandidateItemWidthMode.Standard
+        )
+        val candidateBarFontSize = int(
+            R.string.candidate_bar_font_size,
+            "candidate_bar_font_size",
+            20,
+            16,
+            26,
+            "sp"
+        )
+        val candidateBarHeight = int(
+            R.string.candidate_bar_height,
+            "candidate_bar_height",
+            40,
+            36,
+            56,
+            "dp"
         )
         val expandedCandidateStyle = enumList(
             R.string.expanded_candidate_style,

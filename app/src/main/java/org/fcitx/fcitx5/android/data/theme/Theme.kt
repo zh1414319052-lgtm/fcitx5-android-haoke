@@ -12,11 +12,20 @@ import android.graphics.drawable.Drawable
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
+import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.utils.DarkenColorFilter
 import org.fcitx.fcitx5.android.utils.RectSerializer
 import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.appContext
 import java.io.File
+
+@Serializable
+enum class BackgroundCarouselMode(val stringRes: Int) {
+    Fixed(R.string.theme_carousel_fixed),
+    OnShow(R.string.theme_carousel_on_show),
+    Random(R.string.theme_carousel_random),
+    Daily(R.string.theme_carousel_daily);
+}
 
 @Serializable
 sealed class Theme : Parcelable {
@@ -88,7 +97,9 @@ sealed class Theme : Parcelable {
         override val dividerColor: Int,
         override val clipboardEntryColor: Int,
         override val genericActiveBackgroundColor: Int,
-        override val genericActiveForegroundColor: Int
+        override val genericActiveForegroundColor: Int,
+        val extraBackgroundImages: List<CustomBackground> = emptyList(),
+        val backgroundCarouselMode: BackgroundCarouselMode = BackgroundCarouselMode.Fixed
     ) : Theme() {
         @Parcelize
         @Serializable
@@ -109,8 +120,41 @@ sealed class Theme : Parcelable {
             }
         }
 
+        fun allBackgroundImages(): List<CustomBackground> = buildList {
+            backgroundImage?.let(::add)
+            addAll(extraBackgroundImages)
+        }.take(MAX_BACKGROUND_IMAGES)
+
+        fun resolveBackgroundIndex(
+            showCounter: Int,
+            dayIndex: Long,
+            randomIndex: (Int) -> Int
+        ): Int {
+            val total = allBackgroundImages().size
+            if (total <= 1) return 0
+            return when (backgroundCarouselMode) {
+                BackgroundCarouselMode.Fixed -> 0
+                BackgroundCarouselMode.OnShow -> Math.floorMod(showCounter, total)
+                BackgroundCarouselMode.Random -> Math.floorMod(randomIndex(total), total)
+                BackgroundCarouselMode.Daily -> Math.floorMod(dayIndex, total.toLong()).toInt()
+            }
+        }
+
+        fun backgroundDrawableForIndex(index: Int, keyBorder: Boolean = false): Drawable {
+            val all = allBackgroundImages()
+            if (all.isEmpty()) return super.backgroundDrawable(keyBorder)
+            val safe = all[index.coerceIn(0, all.lastIndex)]
+            return safe.toDrawable()
+                ?: all.firstNotNullOfOrNull { it.toDrawable() }
+                ?: super.backgroundDrawable(keyBorder)
+        }
+
         override fun backgroundDrawable(keyBorder: Boolean): Drawable {
             return backgroundImage?.toDrawable() ?: super.backgroundDrawable(keyBorder)
+        }
+
+        companion object {
+            const val MAX_BACKGROUND_IMAGES = 9
         }
 
     }

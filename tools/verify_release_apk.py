@@ -14,8 +14,8 @@ import zipfile
 parser = argparse.ArgumentParser(description='Verify actual formal product APK.')
 parser.add_argument('apk', type=Path)
 parser.add_argument('out', nargs='?', type=Path, default=None)
-parser.add_argument('--version', default='0.1.3-haoke.5')
-parser.add_argument('--version-code', type=int, default=11305)
+parser.add_argument('--version', default='0.1.3-haoke.6')
+parser.add_argument('--version-code', type=int, default=11306)
 args = parser.parse_args()
 
 apk = args.apk
@@ -78,7 +78,9 @@ def elf_details(data):
 with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None
     for asset in ('usr/share/fcitx5/inputmethod/haoke-pinyin-t9.conf',
-                  'usr/share/rime-data/haoke_pinyin_t9.schema.yaml'):
+                  'usr/share/rime-data/haoke_pinyin_t9.schema.yaml',
+                  'usr/share/rime-data/haoke_pinyin_t9.dict.yaml',
+                  'usr/share/rime-data/haoke_t9_predict.tsv'):
         assert 'assets/' + asset in z.namelist(), asset
     native = {}
     for name in z.namelist():

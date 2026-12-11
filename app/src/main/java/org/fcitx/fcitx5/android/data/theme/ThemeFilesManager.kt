@@ -29,13 +29,20 @@ object ThemeFilesManager {
         return Triple(themeName, croppedImageFile, srcImageFile)
     }
 
+    fun newExtraBackgroundImages(themeName: String): Pair<File, File> {
+        val slotId = UUID.randomUUID().toString().take(8)
+        val croppedImageFile = File(dir, "$themeName-$slotId-cropped.png")
+        val srcImageFile = File(dir, "$themeName-$slotId-src")
+        return croppedImageFile to srcImageFile
+    }
+
     fun saveThemeFiles(theme: Theme.Custom) {
         themeFile(theme).writeText(Json.encodeToString(CustomThemeSerializer, theme))
     }
 
     fun deleteThemeFiles(theme: Theme.Custom) {
         themeFile(theme).delete()
-        theme.backgroundImage?.let {
+        theme.allBackgroundImages().forEach {
             File(it.croppedFilePath).delete()
             File(it.srcFilePath).delete()
         }
@@ -60,11 +67,19 @@ object ThemeFilesManager {
                         return@decode null
                     }
                 }
-                // Update the saved file if migration happens
-                if (migrated) {
-                    saveThemeFiles(theme)
+                val validExtras = theme.extraBackgroundImages.filter { extra ->
+                    File(extra.croppedFilePath).exists() && File(extra.srcFilePath).exists()
                 }
-                return@decode theme
+                val resolvedTheme = if (validExtras.size != theme.extraBackgroundImages.size) {
+                    theme.copy(extraBackgroundImages = validExtras)
+                } else {
+                    theme
+                }
+                // Update the saved file if migration happens
+                if (migrated || resolvedTheme !== theme) {
+                    saveThemeFiles(resolvedTheme)
+                }
+                return@decode resolvedTheme
             }.toMutableList()
     }
 
@@ -75,27 +90,30 @@ object ThemeFilesManager {
         runCatching {
             ZipOutputStream(dest.buffered()).use { zipStream ->
                 // we don't export the internal path of images
-                val tweakedTheme = theme.backgroundImage?.let {
-                    theme.copy(
-                        backgroundImage = theme.backgroundImage.copy(
-                            croppedFilePath = theme.backgroundImage.croppedFilePath
-                                .substringAfterLast('/'),
-                            srcFilePath = theme.backgroundImage.srcFilePath
-                                .substringAfterLast('/'),
-                        )
-                    )
-                } ?: theme
-                if (tweakedTheme.backgroundImage != null) {
-                    requireNotNull(theme.backgroundImage)
-                    // write cropped image
-                    zipStream.putNextEntry(ZipEntry(tweakedTheme.backgroundImage.croppedFilePath))
-                    File(theme.backgroundImage.croppedFilePath).inputStream()
-                        .use { it.copyTo(zipStream) }
-                    // write src image
-                    zipStream.putNextEntry(ZipEntry(tweakedTheme.backgroundImage.srcFilePath))
-                    File(theme.backgroundImage.srcFilePath).inputStream()
-                        .use { it.copyTo(zipStream) }
+                fun stripPaths(bg: Theme.Custom.CustomBackground) = bg.copy(
+                    croppedFilePath = bg.croppedFilePath.substringAfterLast('/'),
+                    srcFilePath = bg.srcFilePath.substringAfterLast('/')
+                )
+                val tweakedTheme = theme.copy(
+                    backgroundImage = theme.backgroundImage?.let(::stripPaths),
+                    extraBackgroundImages = theme.extraBackgroundImages.map(::stripPaths)
+                )
+                val exportedEntries = HashSet<String>()
+                fun writeImagePair(orig: Theme.Custom.CustomBackground) {
+                    val croppedName = orig.croppedFilePath.substringAfterLast('/')
+                    val srcName = orig.srcFilePath.substringAfterLast('/')
+                    val croppedFile = File(orig.croppedFilePath)
+                    val srcFile = File(orig.srcFilePath)
+                    if (croppedFile.exists() && exportedEntries.add(croppedName)) {
+                        zipStream.putNextEntry(ZipEntry(croppedName))
+                        croppedFile.inputStream().use { it.copyTo(zipStream) }
+                    }
+                    if (srcFile.exists() && exportedEntries.add(srcName)) {
+                        zipStream.putNextEntry(ZipEntry(srcName))
+                        srcFile.inputStream().use { it.copyTo(zipStream) }
+                    }
                 }
+                theme.allBackgroundImages().forEach(::writeImagePair)
                 // write json
                 zipStream.putNextEntry(ZipEntry("${tweakedTheme.name}.json"))
                 zipStream.write(
@@ -126,31 +144,39 @@ object ThemeFilesManager {
                     val oldTheme = ThemeManager.getTheme(decoded.name) as? Theme.Custom
                     val newCreated = oldTheme == null
                     val newTheme = if (decoded.backgroundImage != null) {
-                        val srcFile = File(dir, decoded.backgroundImage.srcFilePath)
-                        val oldSrcFile = oldTheme?.backgroundImage?.srcFilePath?.let { File(it) }
-                        val srcFileNameMatches = oldSrcFile?.name == srcFile.name
-                        extracted.find { it.name == srcFile.name }
-                            // allow overwriting background image files when theme and file names all are same
-                            ?.copyTo(srcFile, overwrite = srcFileNameMatches)
-                            ?: errorRuntime(R.string.exception_theme_src_image)
-                        val croppedFile = File(dir, decoded.backgroundImage.croppedFilePath)
-                        val oldCroppedFile =
-                            oldTheme?.backgroundImage?.croppedFilePath?.let { File(it) }
-                        val croppedFileNameMatches = oldCroppedFile?.name == croppedFile.name
-                        extracted.find { it.name == croppedFile.name }
-                            ?.copyTo(croppedFile, overwrite = croppedFileNameMatches)
-                            ?: errorRuntime(R.string.exception_theme_cropped_image)
-                        if (!srcFileNameMatches) {
-                            oldSrcFile?.delete()
+                        val oldPaths = oldTheme?.allBackgroundImages()?.flatMap {
+                            listOf(it.srcFilePath, it.croppedFilePath)
+                        }?.toSet().orEmpty()
+                        val keptPaths = HashSet<String>()
+
+                        fun restoreBg(bg: Theme.Custom.CustomBackground, required: Boolean): Theme.Custom.CustomBackground? {
+                            val srcFile = File(dir, bg.srcFilePath.substringAfterLast('/'))
+                            val extractedSrc = extracted.find { it.name == srcFile.name }
+                            if (extractedSrc == null) {
+                                if (required) errorRuntime(R.string.exception_theme_src_image)
+                                return null
+                            }
+                            extractedSrc.copyTo(srcFile, overwrite = true)
+                            val croppedFile = File(dir, bg.croppedFilePath.substringAfterLast('/'))
+                            val extractedCropped = extracted.find { it.name == croppedFile.name }
+                            if (extractedCropped == null) {
+                                if (required) errorRuntime(R.string.exception_theme_cropped_image)
+                                return null
+                            }
+                            extractedCropped.copyTo(croppedFile, overwrite = true)
+                            keptPaths.add(srcFile.path)
+                            keptPaths.add(croppedFile.path)
+                            return bg.copy(croppedFilePath = croppedFile.path, srcFilePath = srcFile.path)
                         }
-                        if (!croppedFileNameMatches) {
-                            oldCroppedFile?.delete()
-                        }
+
+                        val restoredPrimary = restoreBg(decoded.backgroundImage, required = true)!!
+                        val restoredExtras = decoded.extraBackgroundImages
+                            .take(Theme.Custom.MAX_BACKGROUND_IMAGES - 1)
+                            .mapNotNull { restoreBg(it, required = false) }
+                        oldPaths.filter { it !in keptPaths }.forEach { File(it).delete() }
                         decoded.copy(
-                            backgroundImage = decoded.backgroundImage.copy(
-                                croppedFilePath = croppedFile.path,
-                                srcFilePath = srcFile.path
-                            )
+                            backgroundImage = restoredPrimary,
+                            extraBackgroundImages = restoredExtras
                         )
                     } else {
                         decoded

@@ -62,6 +62,120 @@ object T9PinyinCatalog {
         }
     }
 
+    private val bestPrefixSyllable: Map<String, String> = buildMap {
+        // rankedSyllables is already ordered by frequency (index 0 = most frequent).
+        for (syl in rankedSyllables) {
+            val code = digitsOf(syl)
+            for (end in 1..code.length) {
+                val prefix = code.substring(0, end)
+                if (prefix !in this) {
+                    put(prefix, syl.substring(0, end))
+                }
+            }
+        }
+    }
+
+    private val purePinyinRegex = Regex("^[a-züv' ]+$", RegexOption.IGNORE_CASE)
+
+    fun isPurePinyinComment(comment: String): Boolean {
+        val trimmed = comment.trim()
+        return trimmed.isNotEmpty() && trimmed.length <= 32 && purePinyinRegex.matches(trimmed)
+    }
+
+    /**
+     * Converts a raw T9 preedit (which may contain confirmed Chinese characters, locked Latin
+     * syllables, and raw T9 digits like `64426`) into a readable pinyin display string (`ni'hao`).
+     * This is display-only so the underlying raw digits still drive T9 sidebar filtering cleanly.
+     */
+    fun formatNineKeyDisplayPreedit(rawPreedit: String): String {
+        if (rawPreedit.isEmpty()) return rawPreedit
+        val parsed = parseNineKeyPreedit(rawPreedit)
+        if (parsed.unlockedDigits.isEmpty()) {
+            return if (parsed.lockedSyllables.isEmpty()) {
+                rawPreedit
+            } else {
+                buildString {
+                    append(parsed.confirmedText)
+                    append(parsed.lockedSyllables.joinToString("'") { displayLabel(it) })
+                }
+            }
+        }
+        val decoded = decodeDigitsToPinyinSegments(parsed.unlockedDigits)
+        return buildString {
+            append(parsed.confirmedText)
+            val allSyllables = ArrayList<String>(parsed.lockedSyllables.size + decoded.size)
+            parsed.lockedSyllables.forEach { allSyllables.add(displayLabel(it)) }
+            decoded.forEach { allSyllables.add(displayLabel(it)) }
+            append(allSyllables.joinToString("'"))
+        }
+    }
+
+    fun decodeDigitsToPinyinSegments(digits: String): List<String> {
+        val clean = digits.filter { it in '2'..'9' }
+        if (clean.isEmpty()) return emptyList()
+        val n = clean.length
+        // DP cost: lower is better. Prefer fewer syllables, full valid syllables, and higher frequency.
+        val dpCost = IntArray(n + 1) { Int.MAX_VALUE / 4 }
+        val prevIdx = IntArray(n + 1) { -1 }
+        val prevWord = arrayOfNulls<String>(n + 1)
+        dpCost[0] = 0
+
+        for (i in 0 until n) {
+            val base = dpCost[i]
+            if (base >= Int.MAX_VALUE / 8) continue
+            val maxLen = minOf(6, n - i)
+            var matchedFull = false
+            for (len in 1..maxLen) {
+                val part = clean.substring(i, i + len)
+                val full = digitsToSyllables[part]?.firstOrNull()
+                if (full != null) {
+                    matchedFull = true
+                    val rank = rankIndex[full] ?: 500
+                    // Encourage longer full syllables and frequent words.
+                    val cost = base + 1200 + rank * 2 - len * 180
+                    if (cost < dpCost[i + len]) {
+                        dpCost[i + len] = cost
+                        prevIdx[i + len] = i
+                        prevWord[i + len] = full
+                    }
+                }
+            }
+            // Allow an incomplete trailing prefix (user is mid-syllable, e.g. "94" -> "zh").
+            if (n - i <= 6) {
+                val tail = clean.substring(i)
+                val partial = bestPrefixSyllable[tail]
+                if (partial != null) {
+                    val cost = base + 1900 - tail.length * 100
+                    if (cost < dpCost[n]) {
+                        dpCost[n] = cost
+                        prevIdx[n] = i
+                        prevWord[n] = partial
+                    }
+                }
+            }
+            // Fallback single-digit letter if no full syllable starts here.
+            if (!matchedFull) {
+                val singleDigit = clean.substring(i, i + 1)
+                val letter = bestPrefixSyllable[singleDigit] ?: singleDigit
+                val cost = base + 4000
+                if (cost < dpCost[i + 1]) {
+                    dpCost[i + 1] = cost
+                    prevIdx[i + 1] = i
+                    prevWord[i + 1] = letter
+                }
+            }
+        }
+
+        val result = ArrayList<String>()
+        var cur = n
+        while (cur > 0 && prevIdx[cur] >= 0) {
+            result.add(prevWord[cur] ?: clean.substring(prevIdx[cur], cur))
+            cur = prevIdx[cur]
+        }
+        result.reverse()
+        return result
+    }
+
     fun digitForLetter(ch: Char): Char? = when (ch.lowercaseChar()) {
         'a', 'b', 'c' -> '2'
         'd', 'e', 'f' -> '3'
