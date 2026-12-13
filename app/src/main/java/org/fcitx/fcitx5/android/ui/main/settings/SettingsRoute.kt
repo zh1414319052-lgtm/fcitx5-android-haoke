@@ -193,6 +193,9 @@ sealed class SettingsRoute : Parcelable {
     @Serializable
     data object KeyboardLayoutEditor : SettingsRoute()
 
+    @Serializable
+    data object NineKeyEnglishWords : SettingsRoute()
+
     companion object {
         fun createGraph(controller: NavController) = controller.createGraph(Index) {
             val ctx = controller.context
@@ -278,6 +281,9 @@ sealed class SettingsRoute : Parcelable {
             }
             fragment<KeyboardLayoutEditorFragment, KeyboardLayoutEditor> {
                 label = ctx.getString(R.string.layout_editor_title)
+            }
+            fragment<NineKeyEnglishWordsFragment, NineKeyEnglishWords> {
+                label = ctx.getString(R.string.nine_key_english_title)
             }
         }
     }

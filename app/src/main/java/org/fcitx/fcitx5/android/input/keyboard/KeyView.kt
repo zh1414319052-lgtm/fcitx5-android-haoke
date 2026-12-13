@@ -352,9 +352,29 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         )
     }
 
+    val bottomAltText = view(::AutoScaleTextView) {
+        includeFontPadding = false
+        isClickable = false
+        isFocusable = false
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9.5f)
+        setTypeface(typeface, Typeface.BOLD)
+        text = def.bottomAltText
+        textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
+        setTextColor(
+            when (def.variant) {
+                Variant.Normal, Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
+                Variant.Accent -> theme.accentKeyTextColor
+            }
+        )
+        visibility = View.GONE
+    }
+
+    private val hasDualAlt: Boolean = def.bottomAltText.isNotEmpty()
+
     init {
         appearanceView.apply {
             add(altText, lParams(wrapContent, wrapContent))
+            add(bottomAltText, lParams(wrapContent, wrapContent))
         }
         applyLayout(resources.configuration.orientation)
     }
@@ -368,7 +388,7 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
             topToTop = parentId
             bottomToBottom = parentId
         }
-        altText.visibility = View.VISIBLE
+        altText.visibility = if (altText.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         altText.updateLayoutParams<ConstraintLayout.LayoutParams> {
             // reset
             bottomToBottom = unset; bottomMargin = 0
@@ -377,9 +397,24 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
             leftToLeft = unset
             rightToRight = parentId; rightMargin = hMargin + dp(4)
         }
+        if (hasDualAlt) {
+            bottomAltText.visibility = View.VISIBLE
+            bottomAltText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                topToTop = unset; topMargin = 0
+                leftToLeft = parentId
+                rightToRight = parentId; rightMargin = 0
+                bottomToBottom = parentId; bottomMargin = vMargin + dp(1)
+            }
+        } else {
+            bottomAltText.visibility = View.GONE
+        }
     }
 
     private fun applyBottomAltTextPosition() {
+        if (hasDualAlt) {
+            applyTopRightAltTextPosition()
+            return
+        }
         mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
             // reset
             bottomToBottom = unset
@@ -387,7 +422,7 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
             topToTop = parentId; topMargin = vMargin
             bottomToTop = altText.existingOrNewId
         }
-        altText.visibility = View.VISIBLE
+        altText.visibility = if (altText.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         altText.updateLayoutParams<ConstraintLayout.LayoutParams> {
             // reset
             topToTop = unset; topMargin = 0
@@ -397,6 +432,7 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
             rightToRight = parentId
             bottomToBottom = parentId; bottomMargin = vMargin + dp(2)
         }
+        bottomAltText.visibility = View.GONE
     }
 
     private fun applyNoAltTextPosition() {
@@ -409,9 +445,14 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
             bottomToBottom = parentId
         }
         altText.visibility = View.GONE
+        bottomAltText.visibility = View.GONE
     }
 
     private fun applyLayout(orientation: Int) {
+        if (!AppPrefs.getInstance().keyboard.showKeyAltSymbols.getValue()) {
+            applyNoAltTextPosition()
+            return
+        }
         when (ThemeManager.prefs.punctuationPosition.getValue()) {
             PunctuationPosition.Bottom -> when (orientation) {
                 Configuration.ORIENTATION_LANDSCAPE -> applyTopRightAltTextPosition()
@@ -423,6 +464,10 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
+        if (!AppPrefs.getInstance().keyboard.showKeyAltSymbols.getValue()) {
+            applyNoAltTextPosition()
+            return
+        }
         if (ThemeManager.prefs.punctuationPosition.getValue() == PunctuationPosition.TopRight) {
             return
         }

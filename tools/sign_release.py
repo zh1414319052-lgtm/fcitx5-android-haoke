@@ -50,17 +50,34 @@ def outside(path):
         raise RuntimeError('Signing keys/credentials must be external to the source checkout.')
     return path
 
+def load_credentials(path):
+    raw_bytes = path.read_bytes()
+    try:
+        value = json.loads(raw_bytes.decode('utf-8-sig'))
+        if isinstance(value, dict) and all(isinstance(value.get(k), str) and value[k] for k in ('store_pass', 'key_pass')):
+            return value
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        pass
+    return unprotect(path)
+
+def resolve_external(base_dir, raw_path):
+    p = Path(raw_path)
+    if not p.is_absolute():
+        p = base_dir / p
+    return outside(p)
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('identity', 'input', 'output', 'sdk', 'java-home', 'version'):
         p.add_argument('--' + name, required=True)
-    p.add_argument('--version-code', type=int, default=11306)
+    p.add_argument('--version-code', type=int, default=11307)
     args = p.parse_args()
-    meta = json.loads(outside(args.identity).read_text(encoding='utf-8-sig'))
+    identity_path = outside(args.identity)
+    meta = json.loads(identity_path.read_text(encoding='utf-8-sig'))
     if meta['applicationId'] != APP_ID or meta['certificateSha256'] != CERT:
         raise RuntimeError('Established product identity mismatch; do not rotate keys here.')
-    key = outside(meta['keystoreFile'])
-    secret = unprotect(outside(meta['credentialsFile']))
+    key = resolve_external(identity_path.parent, meta['keystoreFile'])
+    secret = load_credentials(resolve_external(identity_path.parent, meta['credentialsFile']))
     env = os.environ.copy()
     env['JAVA_HOME'] = args.java_home
     env['PATH'] = str(Path(args.java_home)/'bin') + os.pathsep + env['PATH']

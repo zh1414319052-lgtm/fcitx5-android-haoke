@@ -47,7 +47,10 @@ try {
                 }
             }
         }
-        foreach ($asset in @('bundled/clearurls.json', 'usr/share/rime-data/luna_pinyin.schema.yaml',
+        foreach ($asset in @('bundled/clearurls.json',
+                'bundled/handwriting/mmah.json',
+                'bundled/handwriting/orig.json',
+                'usr/share/rime-data/luna_pinyin.schema.yaml',
                 'usr/share/rime-data/haoke_pinyin_t9.schema.yaml',
                 'usr/share/rime-data/haoke_pinyin_t9.dict.yaml',
                 'usr/share/rime-data/haoke_t9_predict.tsv',

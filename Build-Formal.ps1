@@ -1,8 +1,8 @@
 param(
     [string]$BuildDirectory = 'D:\haoke-build\fcitx5-source-20261106',
-    [string]$Version = '0.1.3-haoke.6',
-    [int]$VersionCode = 11306,
-    [string]$Identity = "$env:LOCALAPPDATA\Haoke\AndroidSigning\fcitx5-haoke-release\signing-identity.json",
+    [string]$Version = '0.1.3-haoke.7',
+    [int]$VersionCode = 11307,
+    [string]$Identity = '',
     [bool]$UpdatesEnabled = $true,
     [switch]$Unsigned,
     [switch]$SkipTests,
@@ -11,6 +11,15 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($BuildDirectory -match '[^\x00-\x7F]') { throw 'Use the established ASCII build directory.' }
+if (-not $Identity) {
+    foreach ($candidate in @(
+        'Z:\password\signing\android\fcitx5-haoke-release\signing-identity.json',
+        '\\192.168.31.28\Home1\password\signing\android\fcitx5-haoke-release\signing-identity.json',
+        "$env:LOCALAPPDATA\Haoke\AndroidSigning\fcitx5-haoke-release\signing-identity.json"
+    )) {
+        if (Test-Path -LiteralPath $candidate) { $Identity = $candidate; break }
+    }
+}
 $CertificateSha256 = ''
 if (-not $Unsigned) {
     $publicIdentity = Get-Content -LiteralPath $Identity -Raw | ConvertFrom-Json
@@ -46,10 +55,21 @@ try {
         "-PhaokeUpdatesEnabled=$($UpdatesEnabled.ToString().ToLowerInvariant())"
     )
     if (-not (Test-Path -LiteralPath "$sdk\ndk\28.0.13004108")) {
-        $fallbackNdk = Get-ChildItem -LiteralPath "$sdk\ndk" -Directory -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -First 1
-        if ($fallbackNdk) { $gradleProps += "-PndkVersion=$($fallbackNdk.Name)" }
+        $preferredNdks = @('28.2.13676358', '29.0.14206865')
+        $chosenNdk = $null
+        foreach ($cand in $preferredNdks) {
+            if (Test-Path -LiteralPath "$sdk\ndk\$cand") { $chosenNdk = $cand; break }
+        }
+        if (-not $chosenNdk) {
+            $fallbackNdk = Get-ChildItem -LiteralPath "$sdk\ndk" -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+            if ($fallbackNdk) { $chosenNdk = $fallbackNdk.Name }
+        }
+        if ($chosenNdk) { $gradleProps += "-PndkVersion=$chosenNdk" }
     }
-    if ($MaxNativeJobs -gt 0) { $gradleProps += "-PmaxNativeJobs=$MaxNativeJobs" }
+    if ($MaxNativeJobs -gt 0) {
+        $gradleProps += "-PmaxNativeJobs=$MaxNativeJobs"
+        $gradleProps += "--max-workers=$([Math]::Min($MaxNativeJobs, 2))"
+    }
     $gradleArgs = @()
     $gradleArgs += $buildTasks
     $gradleArgs += $gradleProps

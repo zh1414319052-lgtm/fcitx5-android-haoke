@@ -14,8 +14,8 @@ import zipfile
 parser = argparse.ArgumentParser(description='Verify actual formal product APK.')
 parser.add_argument('apk', type=Path)
 parser.add_argument('out', nargs='?', type=Path, default=None)
-parser.add_argument('--version', default='0.1.3-haoke.6')
-parser.add_argument('--version-code', type=int, default=11306)
+parser.add_argument('--version', default='0.1.3-haoke.7')
+parser.add_argument('--version-code', type=int, default=11307)
 args = parser.parse_args()
 
 apk = args.apk
@@ -80,7 +80,11 @@ with zipfile.ZipFile(apk) as z:
     for asset in ('usr/share/fcitx5/inputmethod/haoke-pinyin-t9.conf',
                   'usr/share/rime-data/haoke_pinyin_t9.schema.yaml',
                   'usr/share/rime-data/haoke_pinyin_t9.dict.yaml',
-                  'usr/share/rime-data/haoke_t9_predict.tsv'):
+                  'usr/share/rime-data/haoke_t9_predict.tsv',
+                  'bundled/handwriting/mmah.json',
+                  'bundled/handwriting/orig.json',
+                  'bundled/handwriting/LICENSE-HanziLookup-GPL3.txt',
+                  'bundled/handwriting/LICENSE-MMAH-APL.txt'):
         assert 'assets/' + asset in z.namelist(), asset
     native = {}
     for name in z.namelist():

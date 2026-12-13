@@ -32,33 +32,80 @@ open class HorizontalCandidateViewAdapter(
         setHasStableIds(true)
     }
 
-    private val items = mutableListOf<CandidateWord>()
+    data class DisplaySlot(
+        val word: CandidateWord,
+        val fcitxIndex: Int,
+        val directEnglish: String? = null
+    )
+
+    private val slots = mutableListOf<DisplaySlot>()
+    private var fcitxCandidateCount = 0
 
     val candidates: Array<CandidateWord>
-        get() = items.toTypedArray()
+        get() = slots.filter { it.directEnglish == null }.map { it.word }.toTypedArray()
 
     var total = -1
         private set
 
+    fun slotAt(position: Int): DisplaySlot? = slots.getOrNull(position)
+
+    fun countFcitxItemsBefore(visibleCount: Int): Int {
+        val end = visibleCount.coerceIn(0, slots.size)
+        var count = 0
+        for (i in 0 until end) {
+            if (slots[i].directEnglish == null) count++
+        }
+        return count
+    }
+
     @SuppressLint("NotifyDataSetChanged")
-    fun updateCandidates(data: Array<CandidateWord>, total: Int) {
-        items.clear()
-        items.addAll(data)
+    fun updateCandidates(
+        data: Array<CandidateWord>,
+        total: Int,
+        inlineEnglishWords: List<String> = emptyList()
+    ) {
+        slots.clear()
+        fcitxCandidateCount = data.size
         this.total = total
+        val existingTexts = HashSet<String>(data.size)
+        data.forEach { existingTexts.add(it.text) }
+        val filteredEnglish = inlineEnglishWords.filter { it.isNotEmpty() && existingTexts.add(it) }
+
+        if (filteredEnglish.isEmpty()) {
+            data.forEachIndexed { idx, word ->
+                slots.add(DisplaySlot(word, idx))
+            }
+        } else if (data.isEmpty()) {
+            filteredEnglish.forEach { word ->
+                slots.add(DisplaySlot(CandidateWord("", word, "", false), -1, directEnglish = word))
+            }
+        } else {
+            // Keep top Chinese candidate first for natural space-bar commit, place T9 English right beside it.
+            slots.add(DisplaySlot(data[0], 0))
+            filteredEnglish.forEach { word ->
+                slots.add(DisplaySlot(CandidateWord("", word, "", false), -1, directEnglish = word))
+            }
+            for (idx in 1 until data.size) {
+                slots.add(DisplaySlot(data[idx], idx))
+            }
+        }
         notifyDataSetChanged()
     }
 
     fun appendCandidates(more: Array<CandidateWord>) {
         if (more.isEmpty()) return
-        val start = items.size
-        items.addAll(more)
+        val start = slots.size
+        more.forEach { word ->
+            slots.add(DisplaySlot(word, fcitxCandidateCount++))
+        }
         notifyItemRangeInserted(start, more.size)
     }
 
-    override fun getItemCount() = items.size
+    override fun getItemCount() = slots.size
 
     override fun getItemId(position: Int): Long {
-        val wordHash = items.getOrNull(position)?.hashCode()?.toLong() ?: 0L
+        val slot = slots.getOrNull(position)
+        val wordHash = slot?.word?.hashCode()?.toLong() ?: 0L
         return (position.toLong() shl 32) or (wordHash and 0xffffffffL)
     }
 
@@ -86,7 +133,8 @@ open class HorizontalCandidateViewAdapter(
         val padDp = widthMode.horizontalPaddingDp()
         holder.ui.root.setPaddingDp(padDp, 0, padDp, 0)
         holder.ui.applyFontSize(AppPrefs.getInstance().keyboard.candidateBarFontSize.getValue().toFloat())
-        holder.update(position, items[position], hidePurePinyinComment)
+        val slot = slots[position]
+        holder.update(slot.fcitxIndex, slot.word, hidePurePinyinComment)
     }
 
     @CallSuper

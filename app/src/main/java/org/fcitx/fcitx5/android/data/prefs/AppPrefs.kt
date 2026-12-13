@@ -27,6 +27,7 @@ import org.fcitx.fcitx5.android.input.keyboard.SwipeSymbolDirection
 import org.fcitx.fcitx5.android.input.keyboard.TabletCompactDock
 import org.fcitx.fcitx5.android.input.keyboard.TabletLayoutMode
 import org.fcitx.fcitx5.android.input.keyboard.TabletNineKeyMode
+import org.fcitx.fcitx5.android.input.keyboard.TabletSplitWidthMode
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.EmojiModifier
 import org.fcitx.fcitx5.android.utils.DeviceUtil
@@ -225,6 +226,34 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             TabletNineKeyMode.LeftNumberRightT9
         ) { tabletKeyboardLayout.getValue() != TabletLayoutMode.Off && tabletKeyboardLayout.getValue() != TabletLayoutMode.Compact }
 
+        val tabletNineKeyDock = enumList(
+            R.string.tablet_nine_key_dock,
+            "tablet_nine_key_dock",
+            TabletCompactDock.Right
+        ) {
+            tabletKeyboardLayout.getValue() != TabletLayoutMode.Off &&
+                (tabletKeyboardLayout.getValue() == TabletLayoutMode.Compact || tabletNineKeyMode.getValue() == TabletNineKeyMode.Centered)
+        }
+
+        val tabletNineKeyWidthDp = int(
+            R.string.tablet_nine_key_width,
+            "tablet_nine_key_width_dp",
+            360,
+            260,
+            500,
+            "dp",
+            20
+        ) {
+            tabletKeyboardLayout.getValue() != TabletLayoutMode.Off &&
+                (tabletKeyboardLayout.getValue() == TabletLayoutMode.Compact || tabletNineKeyMode.getValue() == TabletNineKeyMode.Centered)
+        }
+
+        val tabletSplitWidthMode = enumList(
+            R.string.tablet_split_width_mode,
+            "tablet_split_width_mode",
+            TabletSplitWidthMode.Compact
+        ) { tabletKeyboardLayout.getValue() != TabletLayoutMode.Off }
+
         val splitCommaPeriodBottom = switch(
             R.string.split_comma_period_bottom,
             "split_comma_period_bottom",
@@ -246,6 +275,18 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val nineKeyHideCandidatePinyin = switch(
             R.string.nine_key_hide_candidate_pinyin,
             "nine_key_hide_candidate_pinyin",
+            true
+        )
+
+        val nineKeyEnglishCandidates = switch(
+            R.string.nine_key_english_candidates,
+            "nine_key_english_candidates",
+            true
+        )
+
+        val showKeyAltSymbols = switch(
+            R.string.show_key_alt_symbols,
+            "show_key_alt_symbols",
             true
         )
 
@@ -333,6 +374,13 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             keyboardBottomPaddingLandscape = secondary
         }
 
+        val keyboardFlushBottom = switch(
+            R.string.keyboard_flush_bottom,
+            "keyboard_flush_bottom",
+            false,
+            summary = R.string.keyboard_flush_bottom_summary
+        )
+
         val horizontalCandidateScrollable = switch(
             R.string.horizontal_candidate_scrollable,
             "horizontal_candidate_scrollable",
@@ -352,16 +400,16 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             R.string.candidate_bar_font_size,
             "candidate_bar_font_size",
             20,
-            16,
-            26,
+            12,
+            30,
             "sp"
         )
         val candidateBarHeight = int(
             R.string.candidate_bar_height,
             "candidate_bar_height",
             40,
-            36,
-            56,
+            32,
+            64,
             "dp"
         )
         val expandedCandidateStyle = enumList(

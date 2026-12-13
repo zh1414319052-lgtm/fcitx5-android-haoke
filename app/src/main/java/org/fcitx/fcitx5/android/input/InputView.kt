@@ -145,11 +145,16 @@ class InputView(
     private val tabletKeyboardLayout = keyboardPrefs.tabletKeyboardLayout
     private val tabletCompactDock = keyboardPrefs.tabletCompactDock
     private val tabletNineKeyMode = keyboardPrefs.tabletNineKeyMode
+    private val tabletNineKeyDock = keyboardPrefs.tabletNineKeyDock
+    private val tabletNineKeyWidthDp = keyboardPrefs.tabletNineKeyWidthDp
+    private val tabletSplitWidthMode = keyboardPrefs.tabletSplitWidthMode
     private val splitCommaPeriodBottom = keyboardPrefs.splitCommaPeriodBottom
     private val splitMiddleRedundantKeys = keyboardPrefs.splitMiddleRedundantKeys
     private val showNumberRowOnTextKeyboard = keyboardPrefs.showNumberRowOnTextKeyboard
     private val bottomRowLayoutPreset = keyboardPrefs.bottomRowLayoutPreset
+    private val keyboardFlushBottom = keyboardPrefs.keyboardFlushBottom
     private val candidateBarHeight = keyboardPrefs.candidateBarHeight
+    private val candidateBarFontSize = keyboardPrefs.candidateBarFontSize
 
     private val advancedPrefs = AppPrefs.getInstance().advanced
     private val keyboardHeightPercentBase = advancedPrefs.keyboardHeightPercentBase
@@ -161,16 +166,29 @@ class InputView(
         keyboardSidePaddingLandscape,
         keyboardBottomPadding,
         keyboardBottomPaddingLandscape,
+        keyboardFlushBottom,
         tabletKeyboardLayout,
         tabletCompactDock,
         tabletNineKeyMode,
+        tabletNineKeyDock,
+        tabletNineKeyWidthDp,
+        tabletSplitWidthMode,
         splitCommaPeriodBottom,
         splitMiddleRedundantKeys,
         showNumberRowOnTextKeyboard,
         bottomRowLayoutPreset,
         candidateBarHeight,
+        candidateBarFontSize,
         keyboardHeightPercentBase,
     )
+
+    private var isKeyboardViewReady = false
+
+    private fun effectiveCandidateBarHeightDp(): Int {
+        val configured = candidateBarHeight.getValue()
+        val fontMinHeight = kotlin.math.ceil(candidateBarFontSize.getValue() * 1.65f + 8f).toInt()
+        return maxOf(configured, fontMinHeight).coerceAtMost(68)
+    }
 
     private fun computeKeyboardGeometry(): TabletLayoutPolicy.KeyboardGeometry {
         val baseType = keyboardHeightPercentBase.getValue()
@@ -205,7 +223,10 @@ class InputView(
             userSidePaddingDp = sidePaddingDp,
             isCompactPreferredKeyboard = keyboardWindow.isCompactPreferredLayout,
             isSplitCapableKeyboard = keyboardWindow.isSplitCapableLayout,
-            nineKeyMode = tabletNineKeyMode.getValue()
+            nineKeyMode = tabletNineKeyMode.getValue(),
+            nineKeyDock = tabletNineKeyDock.getValue(),
+            nineKeyWidthDp = tabletNineKeyWidthDp.getValue(),
+            splitEdgeToEdge = true
         )
         Timber.d(
             "computeKeyboardGeometry: baseType=%s, base=%d, percent=%d, h=%d, l=%d, r=%d, split=%b, large=%b",
@@ -249,7 +270,6 @@ class InputView(
 
         // make sure KeyboardWindow's view has been created before it receives any broadcast
         windowManager.addEssentialWindow(keyboardWindow, createView = true)
-        keyboardWindow.onLayoutGeometryMayHaveChanged = { updateKeyboardSize() }
         windowManager.addEssentialWindow(symbolPicker)
         windowManager.addEssentialWindow(emojiPicker)
         windowManager.addEssentialWindow(emoticonPicker)
@@ -273,7 +293,7 @@ class InputView(
                 centerVertically()
                 centerHorizontally()
             })
-            add(kawaiiBar.view, lParams(matchParent, dp(candidateBarHeight.getValue())) {
+            add(kawaiiBar.view, lParams(matchParent, dp(effectiveCandidateBarHeightDp())) {
                 topOfParent()
                 centerHorizontally()
             })
@@ -301,6 +321,8 @@ class InputView(
             })
         }
 
+        isKeyboardViewReady = true
+        keyboardWindow.onLayoutGeometryMayHaveChanged = { updateKeyboardSize() }
         updateKeyboardSize()
 
         add(preedit.ui.root, lParams(matchParent, wrapContent) {
@@ -322,20 +344,30 @@ class InputView(
     }
 
     private fun updateKeyboardSize() {
+        if (!isKeyboardViewReady) return
         val geometry = computeKeyboardGeometry()
         keyboardWindow.updateLayoutOptions(
             splitEnabled = geometry.useSplitTextLayout,
             nineKeyDualEnabled = geometry.useNineKeyDualLayout
         )
         kawaiiBar.updateTabletLayoutButtonVisibility(geometry.isLargeScreenActive)
-        kawaiiBar.view.updateLayoutParams {
-            height = dp(candidateBarHeight.getValue())
+        if (kawaiiBar.view.layoutParams != null) {
+            kawaiiBar.view.updateLayoutParams {
+                height = dp(effectiveCandidateBarHeightDp())
+            }
         }
-        windowManager.view.updateLayoutParams {
-            height = geometry.heightPx
+        if (windowManager.view.layoutParams != null) {
+            windowManager.view.updateLayoutParams {
+                height = geometry.heightPx
+            }
         }
-        bottomPaddingSpace.updateLayoutParams {
-            height = keyboardBottomPaddingPx
+        if (bottomPaddingSpace.layoutParams != null) {
+            bottomPaddingSpace.updateLayoutParams<LayoutParams> {
+                height = keyboardBottomPaddingPx
+                if (keyboardFlushBottom.getValue()) {
+                    bottomMargin = 0
+                }
+            }
         }
         val leftPad = geometry.leftPaddingPx
         val rightPad = geometry.rightPaddingPx
@@ -343,35 +375,43 @@ class InputView(
             // hide side padding space views when unnecessary
             leftPaddingSpace.visibility = GONE
             rightPaddingSpace.visibility = GONE
-            windowManager.view.updateLayoutParams<LayoutParams> {
-                startToEnd = unset
-                endToStart = unset
-                startOfParent()
-                endOfParent()
+            if (windowManager.view.layoutParams is LayoutParams) {
+                windowManager.view.updateLayoutParams<LayoutParams> {
+                    startToEnd = unset
+                    endToStart = unset
+                    startOfParent()
+                    endOfParent()
+                }
             }
         } else {
             leftPaddingSpace.visibility = if (leftPad > 0) VISIBLE else GONE
             rightPaddingSpace.visibility = if (rightPad > 0) VISIBLE else GONE
-            leftPaddingSpace.updateLayoutParams {
-                width = leftPad
-            }
-            rightPaddingSpace.updateLayoutParams {
-                width = rightPad
-            }
-            windowManager.view.updateLayoutParams<LayoutParams> {
-                if (leftPad > 0) {
-                    startToStart = unset
-                    startToEndOf(leftPaddingSpace)
-                } else {
-                    startToEnd = unset
-                    startOfParent()
+            if (leftPaddingSpace.layoutParams != null) {
+                leftPaddingSpace.updateLayoutParams {
+                    width = leftPad
                 }
-                if (rightPad > 0) {
-                    endToEnd = unset
-                    endToStartOf(rightPaddingSpace)
-                } else {
-                    endToStart = unset
-                    endOfParent()
+            }
+            if (rightPaddingSpace.layoutParams != null) {
+                rightPaddingSpace.updateLayoutParams {
+                    width = rightPad
+                }
+            }
+            if (windowManager.view.layoutParams is LayoutParams) {
+                windowManager.view.updateLayoutParams<LayoutParams> {
+                    if (leftPad > 0) {
+                        startToStart = unset
+                        startToEndOf(leftPaddingSpace)
+                    } else {
+                        startToEnd = unset
+                        startOfParent()
+                    }
+                    if (rightPad > 0) {
+                        endToEnd = unset
+                        endToStartOf(rightPaddingSpace)
+                    } else {
+                        endToStart = unset
+                        endOfParent()
+                    }
                 }
             }
         }
@@ -391,8 +431,10 @@ class InputView(
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        bottomPaddingSpace.updateLayoutParams<LayoutParams> {
-            bottomMargin = getNavBarBottomInset(insets)
+        if (bottomPaddingSpace.layoutParams is LayoutParams) {
+            bottomPaddingSpace.updateLayoutParams<LayoutParams> {
+                bottomMargin = getNavBarBottomInset(insets)
+            }
         }
         return insets
     }

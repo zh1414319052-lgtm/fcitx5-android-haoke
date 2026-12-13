@@ -233,7 +233,8 @@ class KeyboardLayoutEditorFragment : Fragment() {
                 commaPeriodBottom = prefs.splitCommaPeriodBottom.getValue(),
                 redundantMode = prefs.splitMiddleRedundantKeys.getValue(),
                 showNumberRow = prefs.showNumberRowOnTextKeyboard.getValue(),
-                applyCustom = false
+                applyCustom = false,
+                widthMode = prefs.tabletSplitWidthMode.getValue()
             )
         } else {
             TextKeyboard.buildStandardLayout(
@@ -309,6 +310,7 @@ class KeyboardLayoutEditorFragment : Fragment() {
                     else -> "•"
                 }
                 val altText = (def.appearance as? KeyDef.Appearance.AltText)?.altText.orEmpty()
+                val bottomAltText = (def.appearance as? KeyDef.Appearance.AltText)?.bottomAltText.orEmpty()
 
                 val cell = LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
@@ -322,18 +324,26 @@ class KeyboardLayoutEditorFragment : Fragment() {
                     if (altText.isNotEmpty()) {
                         addView(TextView(ctx).apply {
                             text = altText
-                            textSize = 9f
+                            textSize = 8.5f
                             gravity = Gravity.CENTER
                             setTextColor(if (isModified) primaryColor else Color.GRAY)
                         })
                     }
                     addView(TextView(ctx).apply {
                         text = labelText
-                        textSize = if (labelText.length > 2) 10f else 13f
+                        textSize = if (labelText.length > 2) 10f else 12.5f
                         gravity = Gravity.CENTER
                         setTypeface(typeface, if (isModified) Typeface.BOLD else Typeface.NORMAL)
                         setTextColor(if (isModified) primaryColor else SettingsUi.color(ctx, R.color.ui_text))
                     })
+                    if (bottomAltText.isNotEmpty()) {
+                        addView(TextView(ctx).apply {
+                            text = bottomAltText
+                            textSize = 8.5f
+                            gravity = Gravity.CENTER
+                            setTextColor(primaryColor)
+                        })
+                    }
                     alpha = if (editable) 1f else 0.65f
                     if (editable) {
                         setOnClickListener {
@@ -343,7 +353,7 @@ class KeyboardLayoutEditorFragment : Fragment() {
                 }
                 rowLayout.addView(
                     cell,
-                    LinearLayout.LayoutParams(0, dp(44), weight).apply {
+                    LinearLayout.LayoutParams(0, dp(48), weight).apply {
                         setMargins(dp(1), dp(2), dp(1), dp(2))
                     }
                 )
@@ -378,6 +388,7 @@ class KeyboardLayoutEditorFragment : Fragment() {
         container.addView(labelInput)
 
         var altInput: EditText? = null
+        var swipeDownInput: EditText? = null
         if (isAltCapable) {
             altInput = EditText(ctx).apply {
                 hint = getString(R.string.layout_editor_alt_hint)
@@ -389,6 +400,18 @@ class KeyboardLayoutEditorFragment : Fragment() {
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
             )
             container.addView(altInput)
+
+            val defaultBottom = (baseDef.appearance as? KeyDef.Appearance.AltText)?.bottomAltText.orEmpty()
+            swipeDownInput = EditText(ctx).apply {
+                hint = getString(R.string.layout_editor_swipe_down_hint)
+                setText(currentOverride?.swipeDownText ?: defaultBottom)
+                isSingleLine = true
+            }
+            container.addView(
+                SettingsUi.text(ctx, getString(R.string.layout_editor_swipe_down_label), 13f, muted = true),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+            )
+            container.addView(swipeDownInput)
         }
 
         var weightPercent = ((currentOverride?.widthWeight ?: 1.0f) * 100f).roundToInt().coerceIn(70, 140)
@@ -415,8 +438,9 @@ class KeyboardLayoutEditorFragment : Fragment() {
                 val newLabel = labelInput.text.toString().trim().take(4)
                 if (newLabel.isEmpty()) return@setPositiveButton
                 val newAlt = altInput?.text?.toString()?.trim()?.take(4) ?: ""
+                val newSwipeDown = swipeDownInput?.text?.toString()?.trim()?.take(4) ?: ""
                 val newWeight = weightPercent / 100f
-                val ov = CustomKeyOverride(keyId, newLabel, newAlt, newWeight)
+                val ov = CustomKeyOverride(keyId, newLabel, newAlt, newWeight, newSwipeDown)
                 val updated = if (editingSplit) {
                     profile.copy(enabled = true, splitOverrides = profile.splitOverrides + (keyId to ov))
                 } else {

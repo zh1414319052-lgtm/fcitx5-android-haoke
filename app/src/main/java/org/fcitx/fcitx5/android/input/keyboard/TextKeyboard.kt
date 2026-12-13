@@ -38,13 +38,14 @@ class TextKeyboard private constructor(
     leftSidebar = nineKeySidebar,
     leftSidebarWidthPercent = when {
         nineKeySidebar == null -> 0f
-        layoutConfig.isNineKeyDual -> NINE_KEY_DUAL_SIDEBAR_WIDTH
+        layoutConfig.isNineKeyDual -> dualNineKeySidebarWidth(layoutConfig.splitWidthMode)
         else -> NINE_KEY_SIDEBAR_WIDTH
     },
     leftSidebarRowCount = if (nineKeySidebar != null) 3 else 0,
     leftSidebarOffsetPercent = when {
         nineKeySidebar == null -> 0f
-        layoutConfig.nineKeyDualMode == TabletNineKeyMode.LeftNumberRightT9 -> NINE_KEY_DUAL_LEFT_NUM_WIDTH + NINE_KEY_DUAL_GAP_WIDTH
+        layoutConfig.nineKeyDualMode == TabletNineKeyMode.LeftNumberRightT9 ->
+            layoutConfig.splitWidthMode.dualNumZonePercent() + layoutConfig.splitWidthMode.dualNineKeyGapPercent()
         else -> 0f
     },
     leftSidebarOverlay = nineKeySidebar != null && layoutConfig.isNineKeyDual
@@ -53,6 +54,7 @@ class TextKeyboard private constructor(
     data class TextLayoutConfig(
         val splitLayout: Boolean = false,
         val nineKeyDualMode: TabletNineKeyMode = TabletNineKeyMode.Centered,
+        val splitWidthMode: TabletSplitWidthMode = TabletSplitWidthMode.Compact,
         val splitCommaPeriodBottom: Boolean = true,
         val splitMiddleRedundant: SplitMiddleRedundantMode = SplitMiddleRedundantMode.FG,
         val showNumberRow: Boolean = false,
@@ -92,15 +94,14 @@ class TextKeyboard private constructor(
         private const val NINE_KEY_COL_WIDTH = 0.22f / NINE_KEY_BODY_WIDTH
         private const val NINE_KEY_ACTION_WIDTH = 0.18f / NINE_KEY_BODY_WIDTH
 
-        // Tablet dual-zone 9-key geometry (sums exactly to 1.00f)
-        private const val NINE_KEY_DUAL_NUM_COL_WIDTH = 0.085f
-        private const val NINE_KEY_DUAL_LEFT_NUM_WIDTH = NINE_KEY_DUAL_NUM_COL_WIDTH * 4f // 0.34f
-        private const val NINE_KEY_DUAL_GAP_WIDTH = 0.02f
-        private const val NINE_KEY_DUAL_SIDEBAR_WIDTH = 0.12f
-        private const val NINE_KEY_DUAL_COL_WIDTH = 0.13f
-        private const val NINE_KEY_DUAL_ACTION_WIDTH = 0.13f
+        // Tablet dual-zone 9-key dynamic geometry helpers (always sum to 1.00f)
+        private fun dualNineKeyT9Zone(widthMode: TabletSplitWidthMode): Float =
+            1f - widthMode.dualNumZonePercent() - widthMode.dualNineKeyGapPercent()
 
-        private const val SPLIT_GAP_WIDTH = 0.20f
+        private fun dualNineKeySidebarWidth(widthMode: TabletSplitWidthMode): Float =
+            dualNineKeyT9Zone(widthMode) * 0.19f
+
+        private const val SPLIT_GAP_WIDTH = 0.28f
 
         fun currentLayoutConfig(
             splitLayout: Boolean,
@@ -111,6 +112,7 @@ class TextKeyboard private constructor(
             return TextLayoutConfig(
                 splitLayout = splitLayout,
                 nineKeyDualMode = nineKeyDualMode,
+                splitWidthMode = prefs.tabletSplitWidthMode.getValue(),
                 splitCommaPeriodBottom = prefs.splitCommaPeriodBottom.getValue(),
                 splitMiddleRedundant = prefs.splitMiddleRedundantKeys.getValue(),
                 showNumberRow = prefs.showNumberRowOnTextKeyboard.getValue(),
@@ -126,7 +128,11 @@ class TextKeyboard private constructor(
         ): List<List<KeyDef>> {
             if (profile == LanguageLayout.NineKeyPinyin) {
                 return if (config.isNineKeyDual) {
-                    nineKeyDualLayout(context, numberOnLeft = config.nineKeyDualMode == TabletNineKeyMode.LeftNumberRightT9)
+                    nineKeyDualLayout(
+                        context,
+                        numberOnLeft = config.nineKeyDualMode == TabletNineKeyMode.LeftNumberRightT9,
+                        widthMode = config.splitWidthMode
+                    )
                 } else {
                     nineKeyLayout(context)
                 }
@@ -136,7 +142,8 @@ class TextKeyboard private constructor(
                     buildSplitLayout(
                         commaPeriodBottom = config.splitCommaPeriodBottom,
                         redundantMode = config.splitMiddleRedundant,
-                        showNumberRow = config.showNumberRow
+                        showNumberRow = config.showNumberRow,
+                        widthMode = config.splitWidthMode
                     )
                 } else {
                     buildStandardLayout(
@@ -158,10 +165,11 @@ class TextKeyboard private constructor(
                 return rows + listOf(listOf(CapsKey(), LayoutSwitchKey("?123", percentWidth = 0.15f),
                     LanguageKey(), SpaceKey(), BackspaceKey(), ReturnKey()))
             }
+            val splitGap = config.splitWidthMode.splitGapPercent()
+            val halfWidth = (1f - splitGap) / 2f
             val splitRows = profile.rows.map { row ->
                 val leftCount = (row.length + 1) / 2
                 val rightCount = row.length - leftCount
-                val halfWidth = (1f - SPLIT_GAP_WIDTH) / 2f
                 val leftKeyWidth = if (leftCount > 0) halfWidth / leftCount else 0f
                 val rightKeyWidth = if (rightCount > 0) halfWidth / rightCount else 0f
                 buildList {
@@ -175,7 +183,7 @@ class TextKeyboard private constructor(
                             )
                         )
                     }
-                    add(SpacerKey(SPLIT_GAP_WIDTH))
+                    add(SpacerKey(splitGap))
                     for (i in leftCount until row.length) {
                         val raw = row[i].toString()
                         add(
@@ -190,14 +198,14 @@ class TextKeyboard private constructor(
             }
             return splitRows + listOf(
                 listOf(
-                    CapsKey(0.09f),
-                    LayoutSwitchKey("?123", percentWidth = 0.10f),
-                    LanguageKey(0.08f),
-                    SpaceKey(percentWidth = 0.13f),
-                    SpacerKey(SPLIT_GAP_WIDTH),
-                    SpaceKey(percentWidth = 0.16f, viewId = R.id.button_space_right),
-                    BackspaceKey(0.11f),
-                    ReturnKey(0.13f)
+                    CapsKey(halfWidth * 0.225f),
+                    LayoutSwitchKey("?123", percentWidth = halfWidth * 0.25f),
+                    LanguageKey(halfWidth * 0.20f),
+                    SpaceKey(percentWidth = halfWidth * 0.325f),
+                    SpacerKey(splitGap),
+                    SpaceKey(percentWidth = halfWidth * 0.40f, viewId = R.id.button_space_right),
+                    BackspaceKey(halfWidth * 0.275f),
+                    ReturnKey(halfWidth * 0.325f)
                 )
             )
         }
@@ -205,7 +213,7 @@ class TextKeyboard private constructor(
         private fun directCommitNumKey(
             label: String,
             commitText: String = label,
-            percentWidth: Float = NINE_KEY_DUAL_NUM_COL_WIDTH,
+            percentWidth: Float = 0.08f,
             variant: KeyDef.Appearance.Variant = KeyDef.Appearance.Variant.Normal
         ): KeyDef {
             return KeyDef(
@@ -269,6 +277,11 @@ class TextKeyboard private constructor(
                 KeyDef.Popup.Menu(
                     arrayOf(
                         KeyDef.Popup.Menu.Item(
+                            "Handwriting",
+                            R.drawable.ic_baseline_draw_24,
+                            KeyAction.OpenHandwritingPanelAction
+                        ),
+                        KeyDef.Popup.Menu.Item(
                             "QuickPhrase",
                             R.drawable.ic_baseline_format_quote_24,
                             KeyAction.QuickPhraseAction
@@ -290,75 +303,88 @@ class TextKeyboard private constructor(
 
         /**
          * Tablet dual-zone 9-key layout: independent direct-commit numeric keypad on one side
-         * + complete 9-key pinyin keypad with dynamic syllable sidebar on the other side.
+         * + complete 9-key pinyin keypad with dynamic syllable sidebar on the other side,
+         * hugging the left/right edges with a generous thumb gap in the center.
          */
-        fun nineKeyDualLayout(context: Context, numberOnLeft: Boolean): List<List<KeyDef>> {
+        fun nineKeyDualLayout(
+            context: Context,
+            numberOnLeft: Boolean,
+            widthMode: TabletSplitWidthMode = TabletSplitWidthMode.Compact
+        ): List<List<KeyDef>> {
             val splitLabel = context.getString(R.string.nine_key_split)
             val clearLabel = context.getString(R.string.nine_key_clear)
             val phraseLabel = context.getString(R.string.nine_key_phrase)
 
+            val numZone = widthMode.dualNumZonePercent()
+            val gapWidth = widthMode.dualNineKeyGapPercent()
+            val t9Zone = dualNineKeyT9Zone(widthMode)
+            val numColW = numZone / 4f
+            val sidebarW = dualNineKeySidebarWidth(widthMode)
+            val colW = t9Zone * 0.205f
+            val actionW = t9Zone * 0.195f
+
             val numRows = listOf(
                 listOf(
-                    directCommitNumKey("1"),
-                    directCommitNumKey("2"),
-                    directCommitNumKey("3"),
-                    directCommitNumKey("+", variant = KeyDef.Appearance.Variant.Alternative)
+                    directCommitNumKey("1", percentWidth = numColW),
+                    directCommitNumKey("2", percentWidth = numColW),
+                    directCommitNumKey("3", percentWidth = numColW),
+                    directCommitNumKey("+", percentWidth = numColW, variant = KeyDef.Appearance.Variant.Alternative)
                 ),
                 listOf(
-                    directCommitNumKey("4"),
-                    directCommitNumKey("5"),
-                    directCommitNumKey("6"),
-                    directCommitNumKey("-", variant = KeyDef.Appearance.Variant.Alternative)
+                    directCommitNumKey("4", percentWidth = numColW),
+                    directCommitNumKey("5", percentWidth = numColW),
+                    directCommitNumKey("6", percentWidth = numColW),
+                    directCommitNumKey("-", percentWidth = numColW, variant = KeyDef.Appearance.Variant.Alternative)
                 ),
                 listOf(
-                    directCommitNumKey("7"),
-                    directCommitNumKey("8"),
-                    directCommitNumKey("9"),
-                    directCommitNumKey("×", "*", variant = KeyDef.Appearance.Variant.Alternative)
+                    directCommitNumKey("7", percentWidth = numColW),
+                    directCommitNumKey("8", percentWidth = numColW),
+                    directCommitNumKey("9", percentWidth = numColW),
+                    directCommitNumKey("×", "*", percentWidth = numColW, variant = KeyDef.Appearance.Variant.Alternative)
                 ),
                 listOf(
-                    directCommitNumKey(".", variant = KeyDef.Appearance.Variant.Alternative),
-                    directCommitNumKey("0"),
-                    directCommitNumKey("=", variant = KeyDef.Appearance.Variant.Alternative),
-                    directCommitNumKey("/", variant = KeyDef.Appearance.Variant.Alternative)
+                    directCommitNumKey(".", percentWidth = numColW, variant = KeyDef.Appearance.Variant.Alternative),
+                    directCommitNumKey("0", percentWidth = numColW),
+                    directCommitNumKey("=", percentWidth = numColW, variant = KeyDef.Appearance.Variant.Alternative),
+                    directCommitNumKey("/", percentWidth = numColW, variant = KeyDef.Appearance.Variant.Alternative)
                 )
             )
 
             val t9Rows = listOf(
                 listOf(
-                    SpacerKey(NINE_KEY_DUAL_SIDEBAR_WIDTH),
-                    nineKey('1', splitLabel, "'", NINE_KEY_DUAL_COL_WIDTH),
-                    nineKey('2', "ABC", "ABC", NINE_KEY_DUAL_COL_WIDTH),
-                    nineKey('3', "DEF", "DEF", NINE_KEY_DUAL_COL_WIDTH),
-                    BackspaceKey(NINE_KEY_DUAL_ACTION_WIDTH)
+                    SpacerKey(sidebarW),
+                    nineKey('1', splitLabel, "'", colW),
+                    nineKey('2', "ABC", "ABC", colW),
+                    nineKey('3', "DEF", "DEF", colW),
+                    BackspaceKey(actionW)
                 ),
                 listOf(
-                    SpacerKey(NINE_KEY_DUAL_SIDEBAR_WIDTH),
-                    nineKey('4', "GHI", "GHI", NINE_KEY_DUAL_COL_WIDTH),
-                    nineKey('5', "JKL", "JKL", NINE_KEY_DUAL_COL_WIDTH),
-                    nineKey('6', "MNO", "MNO", NINE_KEY_DUAL_COL_WIDTH),
-                    nineKeyClearDef(NINE_KEY_DUAL_ACTION_WIDTH, clearLabel)
+                    SpacerKey(sidebarW),
+                    nineKey('4', "GHI", "GHI", colW),
+                    nineKey('5', "JKL", "JKL", colW),
+                    nineKey('6', "MNO", "MNO", colW),
+                    nineKeyClearDef(actionW, clearLabel)
                 ),
                 listOf(
-                    SpacerKey(NINE_KEY_DUAL_SIDEBAR_WIDTH),
-                    nineKey('7', "PQRS", "PQRS", NINE_KEY_DUAL_COL_WIDTH),
-                    nineKey('8', "TUV", "TUV", NINE_KEY_DUAL_COL_WIDTH),
-                    nineKey('9', "WXYZ", "WXYZ", NINE_KEY_DUAL_COL_WIDTH),
-                    nineKeyPhraseDef(NINE_KEY_DUAL_ACTION_WIDTH, phraseLabel)
+                    SpacerKey(sidebarW),
+                    nineKey('7', "PQRS", "PQRS", colW),
+                    nineKey('8', "TUV", "TUV", colW),
+                    nineKey('9', "WXYZ", "WXYZ", colW),
+                    nineKeyPhraseDef(actionW, phraseLabel)
                 ),
                 listOf(
-                    LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, percentWidth = 0.12f),
-                    LanguageKey(0.09f),
-                    SpaceKey(percentWidth = 0.29f),
-                    ReturnKey(0.14f)
+                    LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, percentWidth = t9Zone * 0.19f),
+                    LanguageKey(t9Zone * 0.145f),
+                    SpaceKey(percentWidth = t9Zone * 0.445f),
+                    ReturnKey(t9Zone * 0.22f)
                 )
             )
 
             return (0..3).map { row ->
                 if (numberOnLeft) {
-                    numRows[row] + listOf(SpacerKey(NINE_KEY_DUAL_GAP_WIDTH)) + t9Rows[row]
+                    numRows[row] + listOf(SpacerKey(gapWidth)) + t9Rows[row]
                 } else {
-                    t9Rows[row] + listOf(SpacerKey(NINE_KEY_DUAL_GAP_WIDTH)) + numRows[row]
+                    t9Rows[row] + listOf(SpacerKey(gapWidth)) + numRows[row]
                 }
             }
         }
@@ -398,7 +424,10 @@ class TextKeyboard private constructor(
             )
         }
 
-        private fun numberRowKeys(split: Boolean): List<KeyDef> {
+        private fun numberRowKeys(
+            split: Boolean,
+            widthMode: TabletSplitWidthMode = TabletSplitWidthMode.Compact
+        ): List<KeyDef> {
             val digits = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
             if (!split) {
                 return digits.map { d ->
@@ -414,15 +443,18 @@ class TextKeyboard private constructor(
                     )
                 }
             }
+            val gap = widthMode.splitGapPercent()
+            val half = (1f - gap) / 2f
+            val digitW = half / 5f
             return digits.take(5).map { d ->
                 KeyDef(
-                    KeyDef.Appearance.Text(displayText = d, textSize = 17f, percentWidth = 0.08f),
+                    KeyDef.Appearance.Text(displayText = d, textSize = 17f, percentWidth = digitW),
                     setOf(KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(d))),
                     arrayOf(KeyDef.Popup.Preview(d))
                 )
-            } + listOf(SpacerKey(SPLIT_GAP_WIDTH)) + digits.drop(5).map { d ->
+            } + listOf(SpacerKey(gap)) + digits.drop(5).map { d ->
                 KeyDef(
-                    KeyDef.Appearance.Text(displayText = d, textSize = 17f, percentWidth = 0.08f),
+                    KeyDef.Appearance.Text(displayText = d, textSize = 17f, percentWidth = digitW),
                     setOf(KeyDef.Behavior.Press(KeyAction.FcitxKeyAction(d))),
                     arrayOf(KeyDef.Popup.Preview(d))
                 )
@@ -468,16 +500,21 @@ class TextKeyboard private constructor(
             commaPeriodBottom: Boolean = true,
             redundantMode: SplitMiddleRedundantMode = SplitMiddleRedundantMode.FG,
             showNumberRow: Boolean = false,
-            applyCustom: Boolean = true
+            applyCustom: Boolean = true,
+            widthMode: TabletSplitWidthMode = TabletSplitWidthMode.Compact
         ): List<List<KeyDef>> {
-            val row1RightWidth = if (redundantMode == SplitMiddleRedundantMode.TGB) 0.40f / 6f else 0.08f
+            val gap = widthMode.splitGapPercent()
+            val half = (1f - gap) / 2f
+            val key5 = half / 5f
+            val key6 = half / 6f
+            val row1RightWidth = if (redundantMode == SplitMiddleRedundantMode.TGB) key6 else key5
             val row1 = buildList {
-                add(AlphabetKey("Q", "1", percentWidth = 0.08f))
-                add(AlphabetKey("W", "2", percentWidth = 0.08f))
-                add(AlphabetKey("E", "3", percentWidth = 0.08f))
-                add(AlphabetKey("R", "4", percentWidth = 0.08f))
-                add(AlphabetKey("T", "5", percentWidth = 0.08f))
-                add(SpacerKey(SPLIT_GAP_WIDTH))
+                add(AlphabetKey("Q", "1", percentWidth = key5))
+                add(AlphabetKey("W", "2", percentWidth = key5))
+                add(AlphabetKey("E", "3", percentWidth = key5))
+                add(AlphabetKey("R", "4", percentWidth = key5))
+                add(AlphabetKey("T", "5", percentWidth = key5))
+                add(SpacerKey(gap))
                 if (redundantMode == SplitMiddleRedundantMode.TGB) {
                     add(AlphabetKey("T", "5", percentWidth = row1RightWidth))
                 }
@@ -489,100 +526,107 @@ class TextKeyboard private constructor(
             }
 
             val row2 = buildList {
-                add(AlphabetKey("A", "@", percentWidth = 0.08f))
-                add(AlphabetKey("S", "*", percentWidth = 0.08f))
-                add(AlphabetKey("D", "+", percentWidth = 0.08f))
-                add(AlphabetKey("F", "-", percentWidth = 0.08f))
-                add(AlphabetKey("G", "=", percentWidth = 0.08f))
-                add(SpacerKey(SPLIT_GAP_WIDTH))
+                add(AlphabetKey("A", "@", percentWidth = key5))
+                add(AlphabetKey("S", "*", percentWidth = key5))
+                add(AlphabetKey("D", "+", percentWidth = key5))
+                add(AlphabetKey("F", "-", percentWidth = key5))
+                add(AlphabetKey("G", "=", percentWidth = key5))
+                add(SpacerKey(gap))
                 when (redundantMode) {
                     SplitMiddleRedundantMode.Off -> {
-                        add(AlphabetKey("H", "/", percentWidth = 0.085f))
-                        add(AlphabetKey("J", "#", percentWidth = 0.085f))
-                        add(AlphabetKey("K", "(", percentWidth = 0.085f))
-                        add(AlphabetKey("L", ")", percentWidth = 0.085f))
-                        add(SpacerKey(0.06f))
-                    }
-                    SplitMiddleRedundantMode.G, SplitMiddleRedundantMode.TGB -> {
-                        add(AlphabetKey("G", "=", percentWidth = 0.08f))
-                        add(AlphabetKey("H", "/", percentWidth = 0.08f))
-                        add(AlphabetKey("J", "#", percentWidth = 0.08f))
-                        add(AlphabetKey("K", "(", percentWidth = 0.08f))
-                        add(AlphabetKey("L", ")", percentWidth = 0.08f))
-                    }
-                    SplitMiddleRedundantMode.FG -> {
-                        val w = 0.40f / 6f
-                        add(AlphabetKey("F", "-", percentWidth = w))
-                        add(AlphabetKey("G", "=", percentWidth = w))
+                        val w = half * 0.2125f
                         add(AlphabetKey("H", "/", percentWidth = w))
                         add(AlphabetKey("J", "#", percentWidth = w))
                         add(AlphabetKey("K", "(", percentWidth = w))
                         add(AlphabetKey("L", ")", percentWidth = w))
+                        add(SpacerKey(half * 0.15f))
+                    }
+                    SplitMiddleRedundantMode.G, SplitMiddleRedundantMode.TGB -> {
+                        add(AlphabetKey("G", "=", percentWidth = key5))
+                        add(AlphabetKey("H", "/", percentWidth = key5))
+                        add(AlphabetKey("J", "#", percentWidth = key5))
+                        add(AlphabetKey("K", "(", percentWidth = key5))
+                        add(AlphabetKey("L", ")", percentWidth = key5))
+                    }
+                    SplitMiddleRedundantMode.FG -> {
+                        add(AlphabetKey("F", "-", percentWidth = key6))
+                        add(AlphabetKey("G", "=", percentWidth = key6))
+                        add(AlphabetKey("H", "/", percentWidth = key6))
+                        add(AlphabetKey("J", "#", percentWidth = key6))
+                        add(AlphabetKey("K", "(", percentWidth = key6))
+                        add(AlphabetKey("L", ")", percentWidth = key6))
                     }
                 }
             }
 
             val row3 = buildList {
-                add(CapsKey(0.09f))
-                add(AlphabetKey("Z", "'", percentWidth = 0.062f))
-                add(AlphabetKey("X", ":", percentWidth = 0.062f))
-                add(AlphabetKey("C", "\"", percentWidth = 0.062f))
-                add(AlphabetKey("V", "?", percentWidth = 0.062f))
-                add(AlphabetKey("B", "!", percentWidth = 0.062f))
-                add(SpacerKey(SPLIT_GAP_WIDTH))
+                val leftLetterW = half * 0.155f
+                add(CapsKey(half * 0.225f))
+                add(AlphabetKey("Z", "'", percentWidth = leftLetterW))
+                add(AlphabetKey("X", ":", percentWidth = leftLetterW))
+                add(AlphabetKey("C", "\"", percentWidth = leftLetterW))
+                add(AlphabetKey("V", "?", percentWidth = leftLetterW))
+                add(AlphabetKey("B", "!", percentWidth = leftLetterW))
+                add(SpacerKey(gap))
                 if (commaPeriodBottom) {
                     if (redundantMode == SplitMiddleRedundantMode.TGB) {
-                        add(AlphabetKey("B", "!", percentWidth = 0.095f))
-                        add(AlphabetKey("N", "~", percentWidth = 0.095f))
-                        add(AlphabetKey("M", "\\", percentWidth = 0.095f))
-                        add(BackspaceKey(0.115f))
+                        val w = half * 0.2375f
+                        add(AlphabetKey("B", "!", percentWidth = w))
+                        add(AlphabetKey("N", "~", percentWidth = w))
+                        add(AlphabetKey("M", "\\", percentWidth = w))
+                        add(BackspaceKey(half * 0.2875f))
                     } else {
-                        add(AlphabetKey("N", "~", percentWidth = 0.13f))
-                        add(AlphabetKey("M", "\\", percentWidth = 0.13f))
-                        add(BackspaceKey(0.14f))
+                        val w = half * 0.325f
+                        add(AlphabetKey("N", "~", percentWidth = w))
+                        add(AlphabetKey("M", "\\", percentWidth = w))
+                        add(BackspaceKey(half * 0.35f))
                     }
                 } else {
                     if (redundantMode == SplitMiddleRedundantMode.TGB) {
-                        add(AlphabetKey("B", "!", percentWidth = 0.065f))
-                        add(AlphabetKey("N", "~", percentWidth = 0.065f))
-                        add(AlphabetKey("M", "\\", percentWidth = 0.065f))
-                        add(CommaKey(0.055f, KeyDef.Appearance.Variant.Alternative))
-                        add(SymbolKey(".", 0.055f, KeyDef.Appearance.Variant.Alternative))
-                        add(BackspaceKey(0.095f))
+                        val w = half * 0.1625f
+                        val pw = half * 0.1375f
+                        add(AlphabetKey("B", "!", percentWidth = w))
+                        add(AlphabetKey("N", "~", percentWidth = w))
+                        add(AlphabetKey("M", "\\", percentWidth = w))
+                        add(CommaKey(pw, KeyDef.Appearance.Variant.Alternative))
+                        add(SymbolKey(".", pw, KeyDef.Appearance.Variant.Alternative))
+                        add(BackspaceKey(half * 0.2375f))
                     } else {
-                        add(AlphabetKey("N", "~", percentWidth = 0.08f))
-                        add(AlphabetKey("M", "\\", percentWidth = 0.08f))
-                        add(CommaKey(0.07f, KeyDef.Appearance.Variant.Alternative))
-                        add(SymbolKey(".", 0.07f, KeyDef.Appearance.Variant.Alternative))
-                        add(BackspaceKey(0.10f))
+                        val w = half * 0.20f
+                        val pw = half * 0.175f
+                        add(AlphabetKey("N", "~", percentWidth = w))
+                        add(AlphabetKey("M", "\\", percentWidth = w))
+                        add(CommaKey(pw, KeyDef.Appearance.Variant.Alternative))
+                        add(SymbolKey(".", pw, KeyDef.Appearance.Variant.Alternative))
+                        add(BackspaceKey(half * 0.25f))
                     }
                 }
             }
 
             val row4 = if (commaPeriodBottom) {
                 listOf(
-                    LayoutSwitchKey("?123", "", percentWidth = 0.09f),
-                    LanguageKey(0.07f),
-                    CommaKey(0.07f, KeyDef.Appearance.Variant.Alternative),
-                    SpaceKey(percentWidth = 0.17f),
-                    SpacerKey(SPLIT_GAP_WIDTH),
-                    SpaceKey(percentWidth = 0.19f, viewId = R.id.button_space_right),
-                    SymbolKey(".", 0.07f, KeyDef.Appearance.Variant.Alternative),
-                    ReturnKey(0.14f)
+                    LayoutSwitchKey("?123", "", percentWidth = half * 0.225f),
+                    LanguageKey(half * 0.175f),
+                    CommaKey(half * 0.175f, KeyDef.Appearance.Variant.Alternative),
+                    SpaceKey(percentWidth = half * 0.425f),
+                    SpacerKey(gap),
+                    SpaceKey(percentWidth = half * 0.475f, viewId = R.id.button_space_right),
+                    SymbolKey(".", half * 0.175f, KeyDef.Appearance.Variant.Alternative),
+                    ReturnKey(half * 0.35f)
                 )
             } else {
                 listOf(
-                    LayoutSwitchKey("?123", "", percentWidth = 0.11f),
-                    LanguageKey(0.08f),
-                    SpaceKey(percentWidth = 0.21f),
-                    SpacerKey(SPLIT_GAP_WIDTH),
-                    SpaceKey(percentWidth = 0.24f, viewId = R.id.button_space_right),
-                    ReturnKey(0.16f)
+                    LayoutSwitchKey("?123", "", percentWidth = half * 0.275f),
+                    LanguageKey(half * 0.20f),
+                    SpaceKey(percentWidth = half * 0.525f),
+                    SpacerKey(gap),
+                    SpaceKey(percentWidth = half * 0.60f, viewId = R.id.button_space_right),
+                    ReturnKey(half * 0.40f)
                 )
             }
 
             val core = listOf(row1, row2, row3, row4)
-            val rows = if (showNumberRow) listOf(numberRowKeys(split = true)) + core else core
+            val rows = if (showNumberRow) listOf(numberRowKeys(split = true, widthMode = widthMode)) + core else core
             return if (applyCustom) CustomKeyboardLayoutManager.applyOverrides(rows, isSplit = true) else rows
         }
 
@@ -709,6 +753,7 @@ class TextKeyboard private constructor(
             onPunctuationClick = { symbol -> onAction(KeyAction.CommitAction(symbol)) }
             onSyllableSelect = { syllable -> onAction(KeyAction.NineKeyLockSyllableAction(syllable)) }
             onUnlockLastSyllable = { onAction(KeyAction.NineKeyUnlockSyllableAction) }
+            onEnglishWordSelect = { word -> onAction(KeyAction.NineKeyCommitEnglishAction(word)) }
         }
     }
 
@@ -894,12 +939,16 @@ class TextKeyboard private constructor(
     private fun updateLangSwitchKey(visible: Boolean) {
         lang.visibility = if (visible) View.VISIBLE else View.GONE
         val targetWidth = when {
-            layoutConfig.isNineKeyDual -> if (visible) 0.29f else 0.38f
+            layoutConfig.isNineKeyDual -> {
+                val t9Zone = dualNineKeyT9Zone(layoutConfig.splitWidthMode)
+                if (visible) t9Zone * 0.445f else t9Zone * (0.445f + 0.145f)
+            }
             splitLayout -> {
+                val half = (1f - layoutConfig.splitWidthMode.splitGapPercent()) / 2f
                 val (baseSpace, langWidth) = when {
-                    languageLayout.isScript && languageLayout.rows.size != 3 -> 0.13f to 0.08f
-                    layoutConfig.splitCommaPeriodBottom -> 0.17f to 0.07f
-                    else -> 0.21f to 0.08f
+                    languageLayout.isScript && languageLayout.rows.size != 3 -> half * 0.325f to half * 0.20f
+                    layoutConfig.splitCommaPeriodBottom -> half * 0.425f to half * 0.175f
+                    else -> half * 0.525f to half * 0.20f
                 }
                 if (visible) baseSpace else baseSpace + langWidth
             }
@@ -943,6 +992,9 @@ class TextKeyboard private constructor(
             if (it is AltTextKeyView) {
                 it.def as KeyDef.Appearance.AltText
                 it.altText.text = transformPunctuation(it.def.altText)
+                if (it.def.bottomAltText.isNotEmpty()) {
+                    it.bottomAltText.text = transformPunctuation(it.def.bottomAltText)
+                }
             } else {
                 it.def as KeyDef.Appearance.Text
                 it.mainText.text = it.def.displayText.let { str ->

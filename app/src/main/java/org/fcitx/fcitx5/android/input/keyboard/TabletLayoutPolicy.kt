@@ -27,6 +27,30 @@ enum class TabletNineKeyMode(override val stringRes: Int) : ManagedPreferenceEnu
     Centered(R.string.tablet_nine_key_centered);
 }
 
+enum class TabletSplitWidthMode(override val stringRes: Int) : ManagedPreferenceEnum {
+    Compact(R.string.tablet_split_width_compact),
+    Standard(R.string.tablet_split_width_standard),
+    Wide(R.string.tablet_split_width_wide);
+
+    fun splitGapPercent(): Float = when (this) {
+        Compact -> 0.28f
+        Standard -> 0.22f
+        Wide -> 0.16f
+    }
+
+    fun dualNineKeyGapPercent(): Float = when (this) {
+        Compact -> 0.26f
+        Standard -> 0.18f
+        Wide -> 0.10f
+    }
+
+    fun dualNumZonePercent(): Float = when (this) {
+        Compact -> 0.32f
+        Standard -> 0.36f
+        Wide -> 0.38f
+    }
+}
+
 enum class SplitMiddleRedundantMode(override val stringRes: Int) : ManagedPreferenceEnum {
     Off(R.string.split_redundant_off),
     G(R.string.split_redundant_g),
@@ -47,7 +71,9 @@ object TabletLayoutPolicy {
     const val AUTO_ULTRA_WIDE_MAX_WIDTH_DP = 920
     const val SPLIT_MAX_WIDTH_DP = 1040
     const val COMPACT_MAX_WIDTH_DP = 440
-    const val NINE_KEY_WIDE_MAX_WIDTH_DP = 460
+    const val NINE_KEY_WIDE_MAX_WIDTH_DP = 360
+    const val NINE_KEY_MIN_WIDTH_DP = 260
+    const val NINE_KEY_MAX_WIDTH_DP = 500
     const val PORTRAIT_MAX_REF_HEIGHT_DP = 960f
     const val LANDSCAPE_MAX_REF_HEIGHT_DP = 600f
     const val MIN_TABLET_KEYBOARD_HEIGHT_DP = 180f
@@ -104,7 +130,10 @@ object TabletLayoutPolicy {
         userSidePaddingDp: Int,
         isCompactPreferredKeyboard: Boolean,
         isSplitCapableKeyboard: Boolean,
-        nineKeyMode: TabletNineKeyMode = TabletNineKeyMode.Centered
+        nineKeyMode: TabletNineKeyMode = TabletNineKeyMode.Centered,
+        nineKeyDock: TabletCompactDock = TabletCompactDock.Center,
+        nineKeyWidthDp: Int = NINE_KEY_WIDE_MAX_WIDTH_DP,
+        splitEdgeToEdge: Boolean = true
     ): KeyboardGeometry {
         val safeDensity = if (density > 0f) density else 1f
         val userSidePx = (userSidePaddingDp * safeDensity).roundToInt().coerceAtLeast(0)
@@ -142,14 +171,17 @@ object TabletLayoutPolicy {
         val wideEnough = screenWidthDp >= WIDE_SCREEN_WIDTH_DP
         val useSplit = wideEnough && mode == TabletLayoutMode.Split && isSplitCapableKeyboard
         val useNineKeyDual = isCompactPreferredKeyboard && shouldUseNineKeyDual(mode, nineKeyMode, screenWidthDp)
+        val clampedNineKeyWidthDp = nineKeyWidthDp.coerceIn(NINE_KEY_MIN_WIDTH_DP, NINE_KEY_MAX_WIDTH_DP)
 
         val targetMaxWidthDp: Int? = when {
             !wideEnough -> null
-            useNineKeyDual -> SPLIT_MAX_WIDTH_DP
-            isCompactPreferredKeyboard -> if (mode == TabletLayoutMode.Compact) COMPACT_MAX_WIDTH_DP else NINE_KEY_WIDE_MAX_WIDTH_DP
+            // Split 26-key & Dual-zone 9-key span edge-to-edge so thumbs hug left/right edges naturally.
+            useNineKeyDual -> if (splitEdgeToEdge) null else SPLIT_MAX_WIDTH_DP
+            useSplit -> if (splitEdgeToEdge) null else SPLIT_MAX_WIDTH_DP
+            isCompactPreferredKeyboard -> if (mode == TabletLayoutMode.Compact) min(COMPACT_MAX_WIDTH_DP, clampedNineKeyWidthDp) else clampedNineKeyWidthDp
             mode == TabletLayoutMode.Compact -> COMPACT_MAX_WIDTH_DP
             mode == TabletLayoutMode.Standard -> STANDARD_MAX_WIDTH_DP
-            mode == TabletLayoutMode.Split -> SPLIT_MAX_WIDTH_DP
+            mode == TabletLayoutMode.Split -> if (splitEdgeToEdge) null else SPLIT_MAX_WIDTH_DP
             mode == TabletLayoutMode.Auto -> if (screenWidthDp >= 960) AUTO_ULTRA_WIDE_MAX_WIDTH_DP else null
             else -> null
         }
@@ -161,7 +193,11 @@ object TabletLayoutPolicy {
             if (extraSpace <= 0) {
                 userSidePx to userSidePx
             } else {
-                val effectiveDock = if (mode == TabletLayoutMode.Compact) dock else TabletCompactDock.Center
+                val effectiveDock = when {
+                    mode == TabletLayoutMode.Compact -> dock
+                    isCompactPreferredKeyboard && !useNineKeyDual -> nineKeyDock
+                    else -> TabletCompactDock.Center
+                }
                 when (effectiveDock) {
                     TabletCompactDock.Left -> userSidePx to (userSidePx + extraSpace)
                     TabletCompactDock.Right -> (userSidePx + extraSpace) to userSidePx

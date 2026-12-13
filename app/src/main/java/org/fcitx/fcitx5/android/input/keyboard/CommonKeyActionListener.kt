@@ -32,8 +32,10 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction.DeleteSelectionAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.FcitxKeyAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.LangSwitchAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.MoveSelectionAction
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.NineKeyCommitEnglishAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.NineKeyLockSyllableAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.NineKeyUnlockSyllableAction
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.OpenHandwritingPanelAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.OpenQuickPhrasePanelAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.PickerSwitchAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.QuickPhraseAction
@@ -41,6 +43,7 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction.ShowInputMethodPickerAc
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SpaceLongPressAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SymAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.UnicodeAction
+import org.fcitx.fcitx5.android.input.handwriting.HandwritingWindow
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.quickphrase.QuickPhraseWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
@@ -218,6 +221,10 @@ class CommonKeyActionListener :
                     KeyStates(KeyState.Virtual, KeyState.Super)
                 )
             }
+            is NineKeyCommitEnglishAction -> postTypingJob(expectedIme) {
+                reset()
+                service.lifecycleScope.launch { service.commitText(action.word) }
+            }
             is ClearComposingAction -> service.postFcitxJob {
                 reset()
             }
@@ -229,6 +236,11 @@ class CommonKeyActionListener :
             is OpenQuickPhrasePanelAction -> {
                 ContextCompat.getMainExecutor(service).execute {
                     windowManager.attachWindow(QuickPhraseWindow())
+                }
+            }
+            is OpenHandwritingPanelAction -> {
+                ContextCompat.getMainExecutor(service).execute {
+                    windowManager.attachWindow(HandwritingWindow())
                 }
             }
             else -> {}

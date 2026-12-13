@@ -94,8 +94,9 @@ object CustomKeyboardLayoutManager {
                 val label = v.label.trim().take(4)
                 if (label.isEmpty()) continue
                 val alt = v.altText.trim().take(4)
+                val swipeDown = v.swipeDownText.trim().take(4)
                 val weight = v.widthWeight.coerceIn(MIN_WIDTH_WEIGHT, MAX_WIDTH_WEIGHT)
-                out[id] = CustomKeyOverride(id, label, alt, weight)
+                out[id] = CustomKeyOverride(id, label, alt, weight, swipeDown)
             }
             return out
         }
@@ -153,11 +154,13 @@ object CustomKeyboardLayoutManager {
                         val app = def.appearance as KeyDef.Appearance.AltText
                         val nextLabel = ov?.label ?: app.displayText
                         val nextAlt = ov?.altText ?: app.altText
+                        val nextSwipeDown = ov?.swipeDownText ?: app.bottomAltText
                         AlphabetKey(
                             character = nextLabel,
                             punctuation = nextAlt,
                             variant = app.variant,
-                            percentWidth = adjustedWidth
+                            percentWidth = adjustedWidth,
+                            swipeDownPunctuation = nextSwipeDown
                         )
                     }
                     is SymbolKey -> {

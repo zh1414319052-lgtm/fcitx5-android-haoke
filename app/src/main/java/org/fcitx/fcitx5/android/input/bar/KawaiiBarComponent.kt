@@ -59,6 +59,7 @@ import org.fcitx.fcitx5.android.input.dependency.context
 import org.fcitx.fcitx5.android.input.dependency.inputMethodService
 import org.fcitx.fcitx5.android.input.dependency.theme
 import org.fcitx.fcitx5.android.input.editing.TextEditingWindow
+import org.fcitx.fcitx5.android.input.handwriting.HandwritingWindow
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
@@ -312,6 +313,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 quickPhraseButton.setOnClickListener {
                     windowManager.attachWindow(QuickPhraseWindow())
                 }
+                handwritingButton.setOnClickListener {
+                    windowManager.attachWindow(HandwritingWindow())
+                }
                 clearInputButton.setOnClickListener {
                     service.clearCurrentInputField()
                 }
@@ -327,6 +331,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 }
                 tabletLayoutButton.setOnLongClickListener {
                     val mode = prefs.keyboard.tabletKeyboardLayout.getValue()
+                    val nineKeyMode = prefs.keyboard.tabletNineKeyMode.getValue()
                     if (mode == TabletLayoutMode.Compact) {
                         val dockPref = prefs.keyboard.tabletCompactDock
                         val nextDock = TabletLayoutPolicy.nextDockPosition(dockPref.getValue())
@@ -334,6 +339,16 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                         android.widget.Toast.makeText(
                             service,
                             context.getString(R.string.tablet_dock_switched_toast, context.getString(nextDock.stringRes)),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        true
+                    } else if (nineKeyMode == org.fcitx.fcitx5.android.input.keyboard.TabletNineKeyMode.Centered) {
+                        val dockPref = prefs.keyboard.tabletNineKeyDock
+                        val nextDock = TabletLayoutPolicy.nextDockPosition(dockPref.getValue())
+                        dockPref.setValue(nextDock)
+                        android.widget.Toast.makeText(
+                            service,
+                            context.getString(R.string.tablet_nine_key_dock_switched_toast, context.getString(nextDock.stringRes)),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
                         true

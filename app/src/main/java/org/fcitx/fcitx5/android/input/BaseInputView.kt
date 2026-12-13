@@ -106,33 +106,40 @@ abstract class BaseInputView(
     }
 
     private val navbarBackground by ThemeManager.prefs.navbarBackground
+    private val keyboardFlushBottom by AppPrefs.getInstance().keyboard.keyboardFlushBottom
 
     protected fun getNavBarBottomInset(windowInsets: WindowInsets): Int {
+        if (keyboardFlushBottom) {
+            return 0
+        }
         if (navbarBackground != ThemePrefs.NavbarBackground.Full) {
             return 0
         }
         val insets = WindowInsetsCompat.toWindowInsetsCompat(windowInsets)
-        // use navigation bar insets when available
-        val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-        // in case navigation bar insets goes wrong (eg. on LineageOS 21+ with gesture navigation)
-        // use mandatory system gesture insets
-        val mandatory = insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())
-        var insetsBottom = max(navBars.bottom, mandatory.bottom)
-        if (insetsBottom <= 0) {
-            // check system gesture insets and fallback to navigation_bar_frame_height just in case
-            val gesturesBottom = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom
-            if (gesturesBottom > 0) {
-                insetsBottom = max(gesturesBottom, context.navbarFrameHeight())
-            }
+        // Prefer exact navigation bar inset when reported; avoid inflating keyboard height
+        // with taller mandatorySystemGestures regions on gesture-navigation phones.
+        val navBarsBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        if (navBarsBottom > 0) {
+            return navBarsBottom
         }
-        return insetsBottom
+        // Fallback when navigation bar inset is missing (e.g. LineageOS 21+ gesture navigation)
+        val mandatoryBottom = insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom
+        if (mandatoryBottom > 0) {
+            return mandatoryBottom
+        }
+        val gesturesBottom = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom
+        return if (gesturesBottom > 0) {
+            max(gesturesBottom, context.navbarFrameHeight())
+        } else {
+            0
+        }
     }
 
     private val ignoreSystemWindowInsets by AppPrefs.getInstance().advanced.ignoreSystemWindowInsets
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (ignoreSystemWindowInsets) {
+        if (ignoreSystemWindowInsets || keyboardFlushBottom) {
             // suppress view's own onApplyWindowInsets
             setOnApplyWindowInsetsListener { _, insets -> insets }
         } else {

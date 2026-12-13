@@ -20,10 +20,13 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.FcitxEvent
+import org.fcitx.fcitx5.android.core.FormattedText
 import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.daemon.launchOnReady
+import org.fcitx.fcitx5.android.data.keyboard.NineKeyEnglishCatalog
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.keyboard.AutoLayoutPolicy
+import org.fcitx.fcitx5.android.input.keyboard.T9PinyinCatalog
 import org.fcitx.fcitx5.android.input.bar.ExpandButtonStateMachine.BooleanKey.ExpandedCandidatesEmpty
 import org.fcitx.fcitx5.android.input.bar.ExpandButtonStateMachine.TransitionEvent.ExpandedCandidatesUpdated
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
@@ -59,8 +62,22 @@ class HorizontalCandidateComponent :
     private val scrollableMode by keyboardPrefs.horizontalCandidateScrollable
     private val candidateItemWidthMode by keyboardPrefs.candidateItemWidth
     private val nineKeyHideCandidatePinyin by keyboardPrefs.nineKeyHideCandidatePinyin
+    private val nineKeyEnglishCandidates by keyboardPrefs.nineKeyEnglishCandidates
 
     private var isNineKeyIme = false
+    private var lastNineKeyRawPreedit = ""
+    private var lastCandidateEvent: FcitxEvent.CandidateListEvent.Data? = null
+    private var lastAppliedInlineEnglish: List<String> = emptyList()
+
+    private fun currentInlineEnglishWords(): List<String> {
+        if (!nineKeyEnglishCandidates) return emptyList()
+        val nineKeyActive = isNineKeyIme ||
+            fcitx.runImmediately { inputMethodEntryCached.uniqueName } == AutoLayoutPolicy.IME_NINE_KEY_PINYIN
+        if (!nineKeyActive || lastNineKeyRawPreedit.isEmpty()) return emptyList()
+        val state = T9PinyinCatalog.parseNineKeyPreedit(lastNineKeyRawPreedit)
+        if (state.lockedSyllables.isNotEmpty() || state.unlockedDigits.length < 2) return emptyList()
+        return NineKeyEnglishCatalog.matchDigits(state.unlockedDigits, limit = 2)
+    }
 
     private fun configuredItemMinWidthPx(): Int {
         val isLargeScreen = TabletLayoutPolicy.isWideWindow(context.resources.configuration.screenWidthDp)
@@ -115,12 +132,14 @@ class HorizontalCandidateComponent :
 
     val expandedCandidateOffset = _expandedCandidateOffset.asSharedFlow()
 
-    private fun refreshExpanded(childCount: Int) {
-        _expandedCandidateOffset.tryEmit(childCount)
+    private fun refreshExpanded(visibleCount: Int) {
+        val fcitxVisibleCount = adapter.countFcitxItemsBefore(visibleCount)
+        _expandedCandidateOffset.tryEmit(fcitxVisibleCount)
+        val loadedFcitxCount = adapter.candidates.size
         val noMoreCandidates = if (adapter.total >= 0) {
-            adapter.total <= childCount
+            adapter.total <= fcitxVisibleCount
         } else {
-            hasReachedEnd && adapter.itemCount <= childCount
+            hasReachedEnd && loadedFcitxCount <= fcitxVisibleCount
         }
         bar.expandButtonStateMachine.push(
             ExpandedCandidatesUpdated,
@@ -137,13 +156,15 @@ class HorizontalCandidateComponent :
         if (lastVisible == RecyclerView.NO_POSITION || lastVisible < itemCount - LOAD_MORE_PREFETCH) {
             return
         }
+        val fcitxLoadedCount = adapter.candidates.size
+        if (fcitxLoadedCount <= 0) return
         val expectedGen = candidateGeneration
         isLoadingMore = true
         loadMoreJob?.cancel()
         loadMoreJob = service.lifecycleScope.launch {
             val more = try {
                 fcitx.runOnReady {
-                    getCandidates(itemCount, LOAD_MORE_PAGE_SIZE)
+                    getCandidates(fcitxLoadedCount, LOAD_MORE_PAGE_SIZE)
                 }
             } catch (_: Exception) {
                 emptyArray()
@@ -156,7 +177,7 @@ class HorizontalCandidateComponent :
             }
             adapter.appendCandidates(more)
             if (more.size < LOAD_MORE_PAGE_SIZE ||
-                (adapter.total >= 0 && adapter.itemCount >= adapter.total)
+                (adapter.total >= 0 && adapter.candidates.size >= adapter.total)
             ) {
                 hasReachedEnd = true
             }
@@ -167,6 +188,7 @@ class HorizontalCandidateComponent :
         object : HorizontalCandidateViewAdapter(theme, useFlexboxLayoutParams = !scrollableMode) {
             override fun onBindViewHolder(holder: CandidateViewHolder, position: Int) {
                 super.onBindViewHolder(holder, position)
+                val slot = slotAt(position)
                 if (scrollableMode) {
                     holder.itemView.minimumWidth = max(configuredItemMinWidthPx(), layoutMinWidth)
                 } else {
@@ -175,12 +197,23 @@ class HorizontalCandidateComponent :
                         flexGrow = layoutFlexGrow
                     }
                 }
-                holder.itemView.setOnClickListener {
-                    fcitx.launchOnReady { it.select(holder.idx) }
-                }
-                holder.itemView.setOnLongClickListener {
-                    inputView.showCandidateActionMenu(holder.idx, holder.candidate.text, holder.ui.root)
-                    true
+                if (slot?.directEnglish != null) {
+                    val word = slot.directEnglish
+                    holder.itemView.setOnClickListener {
+                        service.postFcitxJob {
+                            reset()
+                            service.lifecycleScope.launch { service.commitText(word) }
+                        }
+                    }
+                    holder.itemView.setOnLongClickListener(null)
+                } else {
+                    holder.itemView.setOnClickListener {
+                        fcitx.launchOnReady { it.select(holder.idx) }
+                    }
+                    holder.itemView.setOnLongClickListener {
+                        inputView.showCandidateActionMenu(holder.idx, holder.candidate.text, holder.ui.root)
+                        true
+                    }
                 }
             }
 
@@ -286,13 +319,47 @@ class HorizontalCandidateComponent :
 
     override fun onImeUpdate(ime: InputMethodEntry) {
         isNineKeyIme = ime.uniqueName == AutoLayoutPolicy.IME_NINE_KEY_PINYIN
+        if (!isNineKeyIme) lastNineKeyRawPreedit = ""
         adapter.hidePurePinyinComment = shouldHidePurePinyinComment()
     }
 
+    override fun onInputPanelUpdate(data: FcitxEvent.InputPanelEvent.Data) {
+        val next = data.preedit.toString()
+        if (next != lastNineKeyRawPreedit) {
+            lastNineKeyRawPreedit = next
+            val nextEnglish = currentInlineEnglishWords()
+            if (nextEnglish != lastAppliedInlineEnglish) {
+                lastCandidateEvent?.let { onCandidateUpdate(it) }
+            }
+        }
+    }
+
+    override fun onClientPreeditUpdate(data: FormattedText) {
+        val text = data.toString()
+        if (text.isNotEmpty() && text != lastNineKeyRawPreedit) {
+            lastNineKeyRawPreedit = text
+            val nextEnglish = currentInlineEnglishWords()
+            if (nextEnglish != lastAppliedInlineEnglish) {
+                lastCandidateEvent?.let { onCandidateUpdate(it) }
+            }
+        }
+    }
+
+    override fun onPreeditEmptyStateUpdate(empty: Boolean) {
+        if (empty) {
+            lastNineKeyRawPreedit = ""
+            lastAppliedInlineEnglish = emptyList()
+        }
+    }
+
     override fun onCandidateUpdate(data: FcitxEvent.CandidateListEvent.Data) {
+        lastCandidateEvent = data
         adapter.hidePurePinyinComment = shouldHidePurePinyinComment()
         val candidates = data.candidates
         val total = data.total
+        val inlineEnglish = currentInlineEnglishWords()
+        lastAppliedInlineEnglish = inlineEnglish
+        val displayCount = candidates.size + inlineEnglish.size
         val maxSpanCount = effectiveMaxSpanCount()
         val baseMinWidth = configuredItemMinWidthPx()
         candidateGeneration++
@@ -306,14 +373,14 @@ class HorizontalCandidateComponent :
             layoutMinWidth = when (fillStyle) {
                 NeverFillWidth -> baseMinWidth
                 AutoFillWidth -> {
-                    if (view.width > 0 && candidates.isNotEmpty() && candidates.size < maxSpanCount && hasReachedEnd) {
-                        max(baseMinWidth, view.width / candidates.size - dividerDrawable.intrinsicWidth)
+                    if (view.width > 0 && displayCount > 0 && displayCount < maxSpanCount && hasReachedEnd) {
+                        max(baseMinWidth, view.width / displayCount - dividerDrawable.intrinsicWidth)
                     } else {
                         baseMinWidth
                     }
                 }
                 AlwaysFillWidth -> {
-                    val count = max(1, minOf(candidates.size, maxSpanCount))
+                    val count = max(1, minOf(displayCount, maxSpanCount))
                     if (view.width > 0) {
                         max(baseMinWidth, view.width / count - dividerDrawable.intrinsicWidth)
                     } else {
@@ -321,9 +388,9 @@ class HorizontalCandidateComponent :
                     }
                 }
             }
-            adapter.updateCandidates(candidates, total)
+            adapter.updateCandidates(candidates, total, inlineEnglish)
             view.scrollToPosition(0)
-            if (candidates.isEmpty()) {
+            if (displayCount == 0) {
                 pendingFirstScreenRefresh = false
                 refreshExpanded(0)
             }
@@ -338,9 +405,9 @@ class HorizontalCandidateComponent :
             }
             AutoFillWidth -> {
                 layoutMinWidth = max(baseMinWidth, view.width / maxSpanCount - dividerDrawable.intrinsicWidth)
-                layoutFlexGrow = if (candidates.size < maxSpanCount) 0f else 1f
+                layoutFlexGrow = if (displayCount < maxSpanCount) 0f else 1f
                 // [^1] total candidates count < maxSpanCount
-                secondLayoutPassNeeded = candidates.size < maxSpanCount
+                secondLayoutPassNeeded = displayCount < maxSpanCount
                 secondLayoutPassDone = false
             }
             AlwaysFillWidth -> {
@@ -349,9 +416,9 @@ class HorizontalCandidateComponent :
                 secondLayoutPassNeeded = false
             }
         }
-        adapter.updateCandidates(candidates, total)
+        adapter.updateCandidates(candidates, total, inlineEnglish)
         // not sure why empty candidates won't trigger `FlexboxLayoutManager#onLayoutCompleted()`
-        if (candidates.isEmpty()) {
+        if (displayCount == 0) {
             refreshExpanded(0)
         }
     }

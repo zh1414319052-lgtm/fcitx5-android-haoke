@@ -58,9 +58,9 @@ class TabletAndShuangpinPolicyTest {
         assertFalse(geom.useSplitTextLayout)
         // Reference landscape height clamped at 600dp (1200px) -> 49% = 588px (~294dp) instead of 784px
         assertEquals(588, geom.heightPx)
-        // Nine-key centered to 460dp (920px) on 2560px screen -> 820px each side
-        assertEquals(820, geom.leftPaddingPx)
-        assertEquals(820, geom.rightPaddingPx)
+        // Nine-key defaults to narrower 360dp (720px) centered on 2560px screen -> 920px each side
+        assertEquals(920, geom.leftPaddingPx)
+        assertEquals(920, geom.rightPaddingPx)
     }
 
     @Test

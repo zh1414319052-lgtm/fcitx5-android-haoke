@@ -20,6 +20,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.InputFeedbacks
+import org.fcitx.fcitx5.android.data.keyboard.NineKeyEnglishCatalog
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.ScriptTypeface
@@ -43,6 +45,7 @@ class NineKeySidebarView(
     var onPunctuationClick: ((String) -> Unit)? = null
     var onSyllableSelect: ((String) -> Unit)? = null
     var onUnlockLastSyllable: (() -> Unit)? = null
+    var onEnglishWordSelect: ((String) -> Unit)? = null
 
     private val bordered: Boolean
     private val borderStroke: Boolean
@@ -103,7 +106,14 @@ class NineKeySidebarView(
 
         val locked = state.lockedSyllables
         val candidates = T9PinyinCatalog.matchingSyllables(state.unlockedDigits)
-        if (locked.isEmpty() && candidates.isEmpty()) {
+        val englishMatches = if (AppPrefs.getInstance().keyboard.nineKeyEnglishCandidates.getValue() &&
+            locked.isEmpty() && state.unlockedDigits.length >= 2
+        ) {
+            NineKeyEnglishCatalog.matchDigits(state.unlockedDigits, limit = 3)
+        } else {
+            emptyList()
+        }
+        if (locked.isEmpty() && candidates.isEmpty() && englishMatches.isEmpty()) {
             renderPunctuationList()
             return
         }
@@ -122,7 +132,26 @@ class NineKeySidebarView(
                     onUnlockLastSyllable?.invoke()
                 }
             )
-            if (candidates.isNotEmpty()) {
+            if (candidates.isNotEmpty() || englishMatches.isNotEmpty()) {
+                container.addView(createDivider())
+            }
+        }
+
+        englishMatches.forEachIndexed { idx, word ->
+            container.addView(
+                createItemView(
+                    label = word,
+                    highlighted = false,
+                    desc = word,
+                    textSizeDp = if (word.length > 6) 12f else 13.5f,
+                    bold = true
+                ) {
+                    InputFeedbacks.hapticFeedback(this)
+                    InputFeedbacks.soundEffect(InputFeedbacks.SoundEffect.Standard)
+                    onEnglishWordSelect?.invoke(word)
+                }
+            )
+            if (idx < englishMatches.lastIndex || candidates.isNotEmpty()) {
                 container.addView(createDivider())
             }
         }
@@ -172,6 +201,7 @@ class NineKeySidebarView(
         highlighted: Boolean,
         desc: String,
         textSizeDp: Float = 14f,
+        bold: Boolean = highlighted,
         onClick: () -> Unit
     ): TextView {
         val itemHeight = dp(38)
@@ -182,7 +212,7 @@ class NineKeySidebarView(
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSizeDp)
-            setTypeface(typeface, if (highlighted) Typeface.BOLD else Typeface.NORMAL)
+            setTypeface(typeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
             ScriptTypeface.apply(this, label)
             setTextColor(if (highlighted) theme.accentKeyTextColor else theme.altKeyTextColor)
             setPadding(dp(2), 0, dp(2), 0)

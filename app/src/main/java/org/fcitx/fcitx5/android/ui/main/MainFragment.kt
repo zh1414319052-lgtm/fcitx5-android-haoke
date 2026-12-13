@@ -102,7 +102,8 @@ class MainFragment : Fragment() {
         })
         group(
             destination(R.string.layout_editor_title, R.drawable.ic_baseline_edit_24, SettingsRoute.KeyboardLayoutEditor, R.string.layout_editor_home_summary),
-            destination(R.string.candidates_window, R.drawable.ic_baseline_list_alt_24, SettingsRoute.CandidatesWindow),
+            destination(R.string.nine_key_english_title, R.drawable.ic_baseline_language_24, SettingsRoute.NineKeyEnglishWords, R.string.nine_key_english_home_summary),
+            destination(R.string.candidates_window, R.drawable.ic_baseline_list_alt_24, SettingsRoute.CandidatesWindow, R.string.candidates_home_summary),
             destination(R.string.clipboard, R.drawable.ic_clipboard, SettingsRoute.Clipboard),
             destination(R.string.emoji_and_symbols, R.drawable.ic_baseline_emoji_symbols_24, SettingsRoute.Symbol)
         )

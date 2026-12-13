@@ -8,7 +8,8 @@ data class CustomKeyOverride(
     val keyId: String,
     val label: String,
     val altText: String = "",
-    val widthWeight: Float = 1.0f
+    val widthWeight: Float = 1.0f,
+    val swipeDownText: String = ""
 )
 
 @Serializable

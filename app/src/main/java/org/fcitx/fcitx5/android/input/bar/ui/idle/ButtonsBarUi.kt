@@ -48,6 +48,10 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
         contentDescription = ctx.getString(R.string.quickphrase_panel_title)
     }
 
+    val handwritingButton = toolButton(R.drawable.ic_baseline_draw_24).apply {
+        contentDescription = ctx.getString(R.string.handwriting_panel_title)
+    }
+
     val clearInputButton = toolButton(R.drawable.ic_baseline_delete_sweep_24).apply {
         contentDescription = ctx.getString(R.string.clear_input_field)
     }

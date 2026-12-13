@@ -45,9 +45,13 @@ sealed class KeyAction {
 
     data object NineKeyUnlockSyllableAction : KeyAction()
 
+    data class NineKeyCommitEnglishAction(val word: String) : KeyAction()
+
     data object ClearComposingAction : KeyAction()
 
     data object ClearInputFieldAction : KeyAction()
 
     data object OpenQuickPhrasePanelAction : KeyAction()
+
+    data object OpenHandwritingPanelAction : KeyAction()
 }

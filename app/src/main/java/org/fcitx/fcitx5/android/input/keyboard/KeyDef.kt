@@ -59,6 +59,7 @@ open class KeyDef(
             border: Border = Border.Default,
             margin: Boolean = true,
             viewId: Int = -1,
+            val bottomAltText: String = ""
         ) : Text(displayText, textSize, textStyle, percentWidth, variant, border, margin, viewId)
 
         class Image(
@@ -118,6 +119,14 @@ open class KeyDef(
         ) : Behavior()
 
         class Swipe(
+            val action: KeyAction
+        ) : Behavior()
+
+        class SwipeUp(
+            val action: KeyAction
+        ) : Behavior()
+
+        class SwipeDown(
             val action: KeyAction
         ) : Behavior()
 

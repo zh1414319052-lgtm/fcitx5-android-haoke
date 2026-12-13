@@ -156,6 +156,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private val recreateInputViewPrefs: Array<ManagedPreference<*>> = arrayOf(
         prefs.keyboard.expandKeypressArea,
         prefs.keyboard.horizontalCandidateScrollable,
+        prefs.keyboard.candidateBarFontSize,
+        prefs.keyboard.candidateItemWidth,
+        prefs.keyboard.keyboardFlushBottom,
+        prefs.keyboard.showKeyAltSymbols,
         prefs.advanced.disableAnimation,
         prefs.advanced.ignoreSystemWindowInsets,
     )

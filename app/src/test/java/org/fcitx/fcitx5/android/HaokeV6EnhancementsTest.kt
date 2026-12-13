@@ -69,9 +69,9 @@ class HaokeV6EnhancementsTest {
             nineKeyMode = TabletNineKeyMode.LeftNumberRightT9
         )
         assertTrue(dualGeom.useNineKeyDualLayout)
-        // 1040dp = 2080px on 2560px screen -> 240px padding each side
-        assertEquals(240, dualGeom.leftPaddingPx)
-        assertEquals(240, dualGeom.rightPaddingPx)
+        // Edge-to-edge thumb hugging on wide screens (0 side padding by default)
+        assertEquals(0, dualGeom.leftPaddingPx)
+        assertEquals(0, dualGeom.rightPaddingPx)
     }
 
     @Test

@@ -44,19 +44,28 @@ class AlphabetKey(
     val punctuation: String,
     variant: Variant = Variant.Normal,
     popup: Array<Popup>? = null,
-    percentWidth: Float = 0.1f
+    percentWidth: Float = 0.1f,
+    val swipeDownPunctuation: String = ""
 ) : KeyDef(
     Appearance.AltText(
         displayText = character,
         altText = punctuation,
         textSize = 23f,
         percentWidth = percentWidth,
-        variant = variant
+        variant = variant,
+        bottomAltText = swipeDownPunctuation
     ),
-    setOf(
-        Behavior.Press(KeyAction.FcitxKeyAction(character)),
-        Behavior.Swipe(KeyAction.FcitxKeyAction(punctuation))
-    ),
+    buildSet {
+        add(Behavior.Press(KeyAction.FcitxKeyAction(character)))
+        if (swipeDownPunctuation.isNotEmpty()) {
+            if (punctuation.isNotEmpty()) {
+                add(Behavior.SwipeUp(KeyAction.FcitxKeyAction(punctuation)))
+            }
+            add(Behavior.SwipeDown(KeyAction.FcitxKeyAction(swipeDownPunctuation)))
+        } else if (punctuation.isNotEmpty()) {
+            add(Behavior.Swipe(KeyAction.FcitxKeyAction(punctuation)))
+        }
+    },
     popup ?: arrayOf(
         Popup.AltPreview(character, punctuation),
         Popup.Keyboard.Preset(character)
@@ -178,6 +187,11 @@ class CommaKey(
                     "Emoji",
                     R.drawable.ic_baseline_tag_faces_24,
                     KeyAction.PickerSwitchAction()
+                ),
+                Popup.Menu.Item(
+                    "Handwriting",
+                    R.drawable.ic_baseline_draw_24,
+                    KeyAction.OpenHandwritingPanelAction
                 ),
                 Popup.Menu.Item(
                     "QuickPhrase",

@@ -29,9 +29,11 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
 
     var hidePurePinyinComment: Boolean = false
 
+    private var appliedFontSizeSp: Float = keyboardPrefs.candidateBarFontSize.getValue().toFloat()
+
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
-        textSize = keyboardPrefs.candidateBarFontSize.getValue().toFloat()
+        textSize = appliedFontSizeSp
         isSingleLine = true
         gravity = gravityCenter
         setTextColor(theme.candidateTextColor)
@@ -51,8 +53,11 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
     }
 
     fun applyFontSize(sizeSp: Float) {
-        if (text.textSize != sizeSp) {
-            text.textSize = sizeSp
+        if (appliedFontSizeSp != sizeSp) {
+            appliedFontSizeSp = sizeSp
+            text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            text.requestLayout()
+            root.requestLayout()
         }
     }
 
