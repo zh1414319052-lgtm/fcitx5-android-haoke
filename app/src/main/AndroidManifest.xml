@@ -58,7 +58,7 @@
         <activity
             android:name=".ui.setup.SetupActivity"
             android:exported="false"
-            android:launchMode="singleTask" />
+            android:launchMode="singleTop" />
         <activity
             android:name=".ui.main.LogActivity"
             android:directBootAware="true"
@@ -117,6 +117,16 @@
                 <data android:pathSuffix=".txt" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.main.ClipboardSearchActivity"
+            android:label="@string/clip_search"
+            android:autoRemoveFromRecents="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=".ui.main.ClipboardSearchActivity"
+            android:exported="false"
+            android:theme="@style/Theme.DialogTheme"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.main.ClipboardEditActivity"

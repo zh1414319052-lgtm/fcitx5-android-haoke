@@ -10,6 +10,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
+import androidx.core.view.allViews
 import androidx.transition.Slide
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
@@ -17,7 +18,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.CapabilityFlags
-import org.fcitx.fcitx5.android.core.Action
 import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.core.FormattedText
 import org.fcitx.fcitx5.android.core.InputMethodEntry
@@ -83,6 +83,18 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             NumberKeyboard.Name to NumberKeyboard(context, theme)
         )
     }
+    // Only the other half of a Latin/9-key pair can survive a switch. Never
+    // retain a keyboard in a service-wide cache or across input sessions.
+    private var previousText: TextKeyboard? = null
+    private var inEditor = false
+
+    fun discardPreviousLayout() { previousText = null }
+
+    fun finishEditor() {
+        inEditor = false
+        discardPreviousLayout()
+    }
+
     private var currentKeyboardName = ""
     private var splitTextLayoutEnabled = false
     private var nineKeyDualLayoutEnabled = false
@@ -98,13 +110,18 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private var lastInputPanelPreedit = ""
     private var lastClientPreedit = ""
 
+    private val fixedSwitch by AppPrefs.getInstance().keyboard.fixedSwitch
+    private var numericField = false
+    private val keepTextGeometry: Boolean
+        get() = fixedSwitch && !numericField && currentKeyboardName == NumberKeyboard.Name
+
     val isCompactPreferredLayout: Boolean
-        get() = currentKeyboardName == NumberKeyboard.Name ||
-            (currentKeyboardName == TextKeyboard.Name &&
+        get() = (currentKeyboardName == NumberKeyboard.Name && !keepTextGeometry) ||
+            ((currentKeyboardName == TextKeyboard.Name || keepTextGeometry) &&
                 (keyboards[TextKeyboard.Name] as? TextKeyboard)?.languageLayout == LanguageLayout.NineKeyPinyin)
 
     val isSplitCapableLayout: Boolean
-        get() = currentKeyboardName == TextKeyboard.Name &&
+        get() = (currentKeyboardName == TextKeyboard.Name || keepTextGeometry) &&
             (keyboards[TextKeyboard.Name] as? TextKeyboard)?.languageLayout != LanguageLayout.NineKeyPinyin
 
     private fun buildTextLayoutConfig(layout: LanguageLayout): TextKeyboard.TextLayoutConfig {
@@ -120,13 +137,12 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     fun updateLayoutOptions(splitEnabled: Boolean, nineKeyDualEnabled: Boolean, forceRebuild: Boolean = false) {
-        val changed = splitTextLayoutEnabled != splitEnabled || nineKeyDualLayoutEnabled != nineKeyDualEnabled
         splitTextLayoutEnabled = splitEnabled
         nineKeyDualLayoutEnabled = nineKeyDualEnabled
         val old = keyboards[TextKeyboard.Name] as? TextKeyboard ?: return
         val desiredConfig = buildTextLayoutConfig(old.languageLayout)
-        if (!forceRebuild && !changed && old.layoutConfig == desiredConfig) return
         if (!forceRebuild && old.layoutConfig == desiredConfig) return
+        discardPreviousLayout()
         popup.dismissAll()
         val visible = currentKeyboardName == TextKeyboard.Name
         if (visible) detachCurrentLayout()
@@ -135,10 +151,25 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         syncNineKeySidebar()
     }
 
+    // Visual-only change. Keep the current layout, selection, composing state and editor.
+    fun refreshLegends() {
+        discardPreviousLayout()
+        keyboards.values.forEach { keyboard ->
+            keyboard.allViews.filterIsInstance<AltTextKeyView>().forEach { it.applyLayout() }
+        }
+    }
+
     fun setSplitTextLayout(enabled: Boolean) {
         updateLayoutOptions(splitEnabled = enabled, nineKeyDualEnabled = nineKeyDualLayoutEnabled)
     }
+    internal lateinit var offline: OfflineTyping
+
+    fun displayDouble(c: DoubleComposition?) {
+        (keyboards[TextKeyboard.Name] as? TextKeyboard)?.updateDoubleState(c)
+    }
+
     private fun syncNineKeySidebar() {
+        if (::offline.isInitialized && offline.composing) return
         val effective = lastInputPanelPreedit.ifEmpty { lastClientPreedit }
         (keyboards[TextKeyboard.Name] as? TextKeyboard)?.updateNineKeyState(effective)
     }
@@ -147,6 +178,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     private val keyActionListener = KeyActionListener { it, _ ->
         if (it is KeyAction.LayoutSwitchAction) {
+            offline.reset()
             switchLayout(it.act)
         } else if (currentKeyboardName == TextKeyboard.Name &&
             displayedTextIme != fcitx.runImmediately { inputMethodEntryCached.uniqueName } &&
@@ -155,6 +187,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             // A script layout may still be resolving. Never send its old keys to the new engine.
             return@KeyActionListener
         } else {
+            if (currentKeyboardName == TextKeyboard.Name && !temporaryLatinForAuxInput &&
+                offline.key(it, displayedTextIme)) return@KeyActionListener
             if (it == KeyAction.QuickPhraseAction || it == KeyAction.UnicodeAction) {
                 enterTemporaryLatinIfNineKey()
             }
@@ -212,10 +246,10 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     fun switchLayout(to: String, remember: Boolean = true) {
-        val target = to.ifEmpty { lastSymbolType }
+        val target = to.ifEmpty { if (fixedSwitch) NumberKeyboard.Name else lastSymbolType }
         ContextCompat.getMainExecutor(service).execute {
             if (keyboards.containsKey(target)) {
-                if (remember && target != TextKeyboard.Name) {
+                if (!fixedSwitch && remember && target != TextKeyboard.Name) {
                     lastSymbolType = target
                 }
                 if (target == currentKeyboardName) return@execute
@@ -226,7 +260,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                     notifyBarLayoutChanged()
                 }
             } else {
-                if (remember) {
+                if (!fixedSwitch && remember) {
                     lastSymbolType = PickerWindow.Key.Symbol.name
                 }
                 windowManager.attachWindow(PickerWindow.Key.Symbol)
@@ -235,6 +269,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
+        discardPreviousLayout()
+        inEditor = true
         exitTemporaryLatinIfNeeded()
         lastInputPanelPreedit = ""
         lastClientPreedit = ""
@@ -244,16 +280,23 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             InputType.TYPE_CLASS_PHONE -> NumberKeyboard.Name
             else -> TextKeyboard.Name
         }
+        offline.start(capFlags, fcitx.runImmediately { inputMethodEntryCached.uniqueName })
+        numericField = targetLayout == NumberKeyboard.Name
+        if (fixedSwitch && currentKeyboardName == targetLayout) onLayoutGeometryMayHaveChanged?.invoke()
         switchLayout(targetLayout, remember = false)
     }
 
     override fun onImeUpdate(ime: InputMethodEntry) {
+        if (::offline.isInitialized) offline.methodChanged(ime.uniqueName)
         if (ime.uniqueName != LanguageLayout.NineKeyPinyin.id) {
             temporaryLatinForAuxInput = false
             seenNonEmptyAuxInTempLatin = false
         }
-        currentKeyboard?.onInputMethodUpdate(ime)
+        // Status-area changes arrive here too. Resolve script/layout settings once.
+        val before = currentKeyboard
         refreshLanguageLayout()
+        // A freshly attached layout already got the latest entry in attachLayout().
+        if (currentKeyboard === before) before?.onInputMethodUpdate(ime)
     }
 
     override fun onClientPreeditUpdate(data: FormattedText) {
@@ -286,11 +329,6 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
     }
 
-    // Typing-method and layout settings can change without changing the engine name.
-    override fun onStatusAreaUpdate(actions: Array<Action>) {
-        refreshLanguageLayout()
-    }
-
     private fun replaceTextLayout(ime: InputMethodEntry, layout: LanguageLayout) {
         displayedTextIme = ime.uniqueName
         val old = keyboards[TextKeyboard.Name] as TextKeyboard
@@ -299,7 +337,14 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         popup.dismissAll()
         val visible = currentKeyboardName == TextKeyboard.Name
         if (visible) detachCurrentLayout()
-        keyboards[TextKeyboard.Name] = TextKeyboard(context, theme, layout, layoutConfig = desiredConfig)
+        val reusable = inEditor && visible && !temporaryLatinForAuxInput &&
+            ((layout == LanguageLayout.Latin && old.languageLayout == LanguageLayout.NineKeyPinyin) ||
+                (layout == LanguageLayout.NineKeyPinyin && old.languageLayout == LanguageLayout.Latin))
+        val next = if (reusable) previousText?.takeIf {
+            it.parent == null && it.layoutConfig == desiredConfig && it.languageLayout == layout
+        } else null
+        previousText = if (reusable) old else null
+        keyboards[TextKeyboard.Name] = next ?: TextKeyboard(context, theme, layout, layoutConfig = desiredConfig)
         if (visible) attachLayout(TextKeyboard.Name)
         onLayoutGeometryMayHaveChanged?.invoke()
     }
@@ -360,6 +405,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     override fun onDetached() {
+        if (::offline.isInitialized) offline.reset()
         exitTemporaryLatinIfNeeded()
         currentKeyboard?.let {
             it.onDetach()

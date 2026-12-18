@@ -121,6 +121,15 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 y < (height + slop)
     }
 
+    override fun onDetachedFromWindow() {
+        // Do not let a delayed repeat/long press or double tap leak into a later layout.
+        resetState()
+        maybeDoubleTap = false
+        lastClickTime = 0L
+        isPressed = false
+        super.onDetachedFromWindow()
+    }
+
     private fun resetState() {
         activePointerIsStylus = false
         touchMovedOutside = false

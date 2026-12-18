@@ -22,13 +22,22 @@ class CandidateUi(override val ctx: Context, theme: Theme, private val horizonta
 
     val expandButton = ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme).apply {
         id = R.id.expand_candidate_btn
-        visibility = View.INVISIBLE
+        visibility = View.GONE
+    }
+
+    val hideButton = ToolButton(ctx, R.drawable.ic_keyboard_hide, theme).apply {
+        id = View.generateViewId()
+        contentDescription = ctx.getString(R.string.hide_keyboard)
     }
 
     override val root = ctx.constraintLayout {
-        add(expandButton, lParams(dp(40)) {
+        add(hideButton, lParams(dp(40)) {
             centerVertically()
             endOfParent()
+        })
+        add(expandButton, lParams(dp(36)) {
+            centerVertically()
+            before(hideButton)
         })
         add(horizontalView, lParams {
             centerVertically()

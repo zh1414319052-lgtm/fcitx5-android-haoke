@@ -1155,6 +1155,19 @@ Java_org_fcitx_fcitx5_android_core_Key_create(JNIEnv *env, jclass clazz, jint sy
 }
 
 extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_data_pinyin_PinyinDictManager_validCompiledDictionary(JNIEnv *env, jclass, jstring file) {
+    try {
+        std::ifstream input(*CString(env, file), std::ios::binary);
+        if (!input) return JNI_FALSE;
+        auto trie = libime::PinyinDictionary::load(input, libime::PinyinDictFormat::Binary);
+        return trie.empty() ? JNI_FALSE : JNI_TRUE;
+    } catch (const std::exception &) {
+        return JNI_FALSE;
+    }
+}
+
+extern "C"
 JNIEXPORT void JNICALL
 Java_org_fcitx_fcitx5_android_data_pinyin_PinyinDictManager_pinyinDictConv(JNIEnv *env, jclass clazz, jstring src, jstring dest, jboolean mode) {
     using namespace libime;

@@ -13,15 +13,12 @@ import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.core.KeyState
 import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.core.KeySym
-import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateComponent
 import org.fcitx.fcitx5.android.input.dependency.context
-import org.fcitx.fcitx5.android.input.dependency.fcitx
 import org.fcitx.fcitx5.android.input.dependency.inputMethodService
 import org.fcitx.fcitx5.android.input.dialog.AddMoreInputMethodsPrompt
-import org.fcitx.fcitx5.android.input.dialog.InputMethodPickerDialog
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Reset
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Selection
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Stopped
@@ -62,7 +59,6 @@ class CommonKeyActionListener :
     }
 
     private val context by manager.context()
-    private val fcitx by manager.fcitx()
     private val service by manager.inputMethodService()
     private val preeditState: PreeditEmptyStateComponent by manager.must()
     private val horizontalCandidate: HorizontalCandidateComponent by manager.must()
@@ -92,13 +88,7 @@ class CommonKeyActionListener :
         reset()
     }
 
-    private fun showInputMethodPicker() {
-        fcitx.launchOnReady {
-            service.lifecycleScope.launch {
-                service.showDialog(InputMethodPickerDialog.build(it, service, context))
-            }
-        }
-    }
+    private fun showInputMethodPicker() = service.showKeyboardPicker(context)
 
     val listener by lazy {
         KeyActionListener { action, _ -> onKeyAction(action) }
@@ -134,6 +124,7 @@ class CommonKeyActionListener :
             }
             is LangSwitchAction -> {
                 when (langSwitchKeyBehavior) {
+                    LangSwitchBehavior.ChineseEnglish -> service.toggleKeyboardLanguage(context)
                     LangSwitchBehavior.Enumerate -> {
                         service.postFcitxJob {
                             if (enabledIme().size < 2) {

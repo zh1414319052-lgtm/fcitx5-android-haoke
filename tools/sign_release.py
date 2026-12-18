@@ -70,7 +70,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('identity', 'input', 'output', 'sdk', 'java-home', 'version'):
         p.add_argument('--' + name, required=True)
-    p.add_argument('--version-code', type=int, default=11307)
+    p.add_argument('--version-code', type=int, default=11309)
     args = p.parse_args()
     identity_path = outside(args.identity)
     meta = json.loads(identity_path.read_text(encoding='utf-8-sig'))

@@ -44,6 +44,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var navController: NavController
     private var haokeUpdates: UpdateUiController? = null
+    private var setupInProgress = false
+    private var checkedNotifications = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,9 +81,9 @@ class MainActivity : AppCompatActivity() {
                 viewModel.enableToolbarShadow()
             }
             haokeUpdates?.onRouteChanged()
+            if (dest.hasRoute<SettingsRoute.Index>()) binding.root.post { maybeAskForNotifications() }
         }
         processIntent(intent)
-        checkNotificationPermission()
         if (!BuildConfig.DEBUG && BuildConfig.HAOKE_UPDATES_ENABLED) {
             haokeUpdates = UpdateUiController(this)
         }
@@ -107,6 +109,7 @@ class MainActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         haokeUpdates?.onWindowFocusChanged(hasFocus)
+        if (hasFocus) maybeAskForNotifications()
     }
 
     override fun onDestroy() {
@@ -130,12 +133,32 @@ class MainActivity : AppCompatActivity() {
         return navController.navigateUp() || super.onSupportNavigateUp() || moveTaskToBack(false)
     }
 
+    private val setupResult = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        setupInProgress = false
+        if (result.resultCode == RESULT_OK || !org.fcitx.fcitx5.android.ui.setup.SetupPage.hasUndonePage()) {
+            offerKeyboardChoice()
+        } else {
+            AppPrefs.getInstance().internal.quickStartPending.setValue(false)
+        }
+    }
+
+    private fun offerKeyboardChoice() {
+        val pending = AppPrefs.getInstance().internal.quickStartPending
+        if (pending.getValue() && !org.fcitx.fcitx5.android.ui.setup.SetupPage.hasUndonePage()) {
+            pending.setValue(false)
+            navController.navigateWithAnim(SettingsRoute.QuickStart)
+        }
+    }
+
     private fun processIntent(intent: Intent?) {
         val action = intent?.action ?: return
         when (action) {
             Intent.ACTION_MAIN -> if (SetupActivity.shouldShowUp()) {
-                startActivity<SetupActivity>()
-            }
+                setupInProgress = true
+            setupResult.launch(Intent(this, SetupActivity::class.java))
+            } else offerKeyboardChoice()
             Intent.ACTION_VIEW -> intent.data?.let {
                 AlertDialog.Builder(this)
                     .setTitle(R.string.pinyin_dict)
@@ -157,7 +180,13 @@ class MainActivity : AppCompatActivity() {
 
     private var needNotifications by AppPrefs.getInstance().internal.needNotifications
 
-    private fun checkNotificationPermission() {
+    // Do not create a second focused window underneath the setup activity or
+    // the trial editor. A hidden dialog can keep the IME from serving the editor.
+    private fun maybeAskForNotifications() {
+        if (checkedNotifications || setupInProgress || !hasWindowFocus() || isFinishing || isDestroyed ||
+            !::navController.isInitialized || navController.currentDestination?.hasRoute<SettingsRoute.Index>() != true ||
+            intent?.action != Intent.ACTION_MAIN) return
+        checkedNotifications = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
                 needNotifications = true

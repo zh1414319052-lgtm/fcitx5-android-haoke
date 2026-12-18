@@ -98,6 +98,26 @@ class NineKeySidebarView(
         renderState(NineKeyPreeditState())
     }
 
+    fun renderDouble(c: DoubleComposition) {
+        lastState = null
+        container.removeAllViews()
+        scrollTo(0, 0)
+        if (c.locked.isNotEmpty()) {
+            val latest = c.locked.values.last()
+            container.addView(createItemView("↶ " + latest, true, context.getString(R.string.nine_key_unlock_syllable, latest)) {
+                onUnlockLastSyllable?.invoke()
+            })
+        }
+        val readings = c.readings()
+        if (readings.isEmpty()) container.addView(createItemView(c.raw.takeLast(2), false, c.raw) {
+            onUnlockLastSyllable?.invoke()
+        })
+        readings.forEach { syllable ->
+            val label = T9PinyinCatalog.displayLabel(syllable)
+            container.addView(createItemView(label, false, label) { onSyllableSelect?.invoke(syllable) })
+        }
+    }
+
     fun renderState(state: NineKeyPreeditState) {
         if (lastState == state) return
         lastState = state

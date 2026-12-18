@@ -22,7 +22,7 @@ object T9PinyinCatalog {
     )
 
     // All 424 ASCII syllables from luna_pinyin.dict.yaml, ordered by essay.txt frequency.
-    private val rankedSyllables: List<String> = (
+    internal val rankedSyllables: List<String> = (
         "de,shi,le,wo,zai,ni,you,he,bu,ta,jiu,ba,yi,ye,hao,yao,yu,qu,dou,mei,ji,wei,ge,dao,na," +
             "shuo,ma,zhe,hui,xiang,hai,shang,dui,zhong,ren,zhi,li,kan,qi,en,lai,da,ne,di,zuo," +
             "xian,xia,qian,yong,deng,er,xi,bei,gei,dian,jiang,duo,jian,dan,wan,jia,hen,xiao,fu," +

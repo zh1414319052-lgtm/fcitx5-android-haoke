@@ -44,9 +44,8 @@ class AboutFragment : PaddingPreferenceFragment() {
             addCategory(R.string.version) {
                 isIconSpaceReserved = false
                 addPreference(R.string.current_version, Const.versionName)
-                addPreference(R.string.haoke_upstream_commit, BuildConfig.BUILD_GIT_HASH) {
-                    val commit = BuildConfig.BUILD_GIT_HASH.substringBefore('-')
-                    val uri = Uri.parse("${Const.githubRepo}/commit/${commit}")
+                addPreference(R.string.haoke_upstream_commit, Const.upstreamCommit) {
+                    val uri = Uri.parse("${Const.githubRepo}/commit/${Const.upstreamCommit}")
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                 }
                 addPreference(R.string.build_time, formatDateTime(BuildConfig.BUILD_TIME))
@@ -55,6 +54,10 @@ class AboutFragment : PaddingPreferenceFragment() {
                 isIconSpaceReserved = false
                 addPreference(R.string.haoke_tools) {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://haoke.org/software/d000c19470bc74b6")))
+                }
+                val source = Const.sourceUrl(BuildConfig.VERSION_NAME, !BuildConfig.DEBUG)
+                addPreference(R.string.haoke_source_project, source.removePrefix("https://")) {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source)))
                 }
                 addPreference(R.string.haoke_distribution_license, "GPL-3.0-only") {
                     androidx.appcompat.app.AlertDialog.Builder(requireContext())

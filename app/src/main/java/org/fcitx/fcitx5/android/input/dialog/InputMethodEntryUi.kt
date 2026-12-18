@@ -22,7 +22,7 @@ import splitties.views.textAppearance
 class InputMethodEntryUi(override val ctx: Context) : Ui {
     override val root = checkedTextView {
         gravity = gravityVerticalCenter
-        minHeight = styledDimenPxSize(android.R.attr.listPreferredItemHeightSmall)
+        minHeight = maxOf(dp(48), styledDimenPxSize(android.R.attr.listPreferredItemHeightSmall))
         textAppearance = ctx.resolveThemeAttribute(android.R.attr.textAppearanceListItem)
         setPaddingRelative(
             styledDimenPxSize(android.R.attr.listPreferredItemPaddingStart), 0,
@@ -31,7 +31,8 @@ class InputMethodEntryUi(override val ctx: Context) : Ui {
         val radioDrawable = styledDrawable(android.R.attr.listChoiceIndicatorSingle)
         setCompoundDrawablesRelativeWithIntrinsicBounds(radioDrawable, null, null, null)
         compoundDrawablePadding = dp(16)
-        ellipsize = TextUtils.TruncateAt.MARQUEE
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
         background = styledDrawable(android.R.attr.selectableItemBackground)
         isFocusable = true
         isClickable = true

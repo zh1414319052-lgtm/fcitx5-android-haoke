@@ -59,6 +59,7 @@ class TextKeyboard private constructor(
         val splitMiddleRedundant: SplitMiddleRedundantMode = SplitMiddleRedundantMode.FG,
         val showNumberRow: Boolean = false,
         val bottomRowPreset: BottomRowLayoutPreset = BottomRowLayoutPreset.Standard,
+        val fixedSwitch: Boolean = false,
         val customLayoutRevision: Long = 0L
     ) {
         val isNineKeyDual: Boolean
@@ -117,6 +118,7 @@ class TextKeyboard private constructor(
                 splitMiddleRedundant = prefs.splitMiddleRedundantKeys.getValue(),
                 showNumberRow = prefs.showNumberRowOnTextKeyboard.getValue(),
                 bottomRowPreset = prefs.bottomRowLayoutPreset.getValue(),
+                fixedSwitch = prefs.fixedSwitch.getValue(),
                 customLayoutRevision = customLayoutRevision
             )
         }
@@ -134,7 +136,7 @@ class TextKeyboard private constructor(
                         widthMode = config.splitWidthMode
                     )
                 } else {
-                    nineKeyLayout(context)
+                    nineKeyLayout(context, config.fixedSwitch)
                 }
             }
             if (!profile.isScript || profile.rows.size == 3) {
@@ -143,12 +145,14 @@ class TextKeyboard private constructor(
                         commaPeriodBottom = config.splitCommaPeriodBottom,
                         redundantMode = config.splitMiddleRedundant,
                         showNumberRow = config.showNumberRow,
-                        widthMode = config.splitWidthMode
+                        widthMode = config.splitWidthMode,
+                        fixedSwitch = config.fixedSwitch
                     )
                 } else {
                     buildStandardLayout(
                         showNumberRow = config.showNumberRow,
-                        bottomRowPreset = config.bottomRowPreset
+                        bottomRowPreset = config.bottomRowPreset,
+                        fixedSwitch = config.fixedSwitch
                     )
                 }
             }
@@ -162,6 +166,10 @@ class TextKeyboard private constructor(
                             arrayOf(KeyDef.Popup.Preview(raw), KeyDef.Popup.Keyboard.Preset(raw)))
                     }
                 }
+                if (config.fixedSwitch) return rows + listOf(listOf(
+                    LayoutSwitchKey("123", NumberKeyboard.Name, 0.15f), LanguageKey(0.10f),
+                    LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, 0.105f),
+                    CapsKey(0.11f), SpaceKey(), BackspaceKey(0.12f), ReturnKey()))
                 return rows + listOf(listOf(CapsKey(), LayoutSwitchKey("?123", percentWidth = 0.15f),
                     LanguageKey(), SpaceKey(), BackspaceKey(), ReturnKey()))
             }
@@ -196,6 +204,13 @@ class TextKeyboard private constructor(
                     }
                 }
             }
+            if (config.fixedSwitch) return splitRows + listOf(listOf(
+                LayoutSwitchKey("123", NumberKeyboard.Name, 0.15f), LanguageKey(0.10f),
+                SpaceKey(percentWidth = halfWidth - 0.25f), SpacerKey(splitGap),
+                SpaceKey(percentWidth = halfWidth * 0.20f, viewId = R.id.button_space_right),
+                LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, halfWidth * 0.19f),
+                CapsKey(halfWidth * 0.19f), BackspaceKey(halfWidth * 0.19f), ReturnKey(halfWidth * 0.23f)
+            ))
             return splitRows + listOf(
                 listOf(
                     CapsKey(halfWidth * 0.225f),
@@ -389,7 +404,7 @@ class TextKeyboard private constructor(
             }
         }
 
-        private fun nineKeyLayout(context: Context): List<List<KeyDef>> {
+        private fun nineKeyLayout(context: Context, fixedSwitch: Boolean): List<List<KeyDef>> {
             val splitLabel = context.getString(R.string.nine_key_split)
             val clearLabel = context.getString(R.string.nine_key_clear)
             val phraseLabel = context.getString(R.string.nine_key_phrase)
@@ -414,7 +429,7 @@ class TextKeyboard private constructor(
                     nineKey('9', "WXYZ"),
                     phraseKey
                 ),
-                listOf(
+                if (fixedSwitch) fixedRow() else listOf(
                     LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, percentWidth = 0.16f),
                     LayoutSwitchKey("?123", NumberKeyboard.Name, percentWidth = 0.16f),
                     LanguageKey(),
@@ -461,10 +476,18 @@ class TextKeyboard private constructor(
             }
         }
 
+        // Use the same 0..15% switch target as NumberKeyboard and PickerLayout.
+        // Apply overrides to the original slots before moving punctuation.
+        private fun fixedRow(punctuation: List<KeyDef> = emptyList()) = listOf(
+            LayoutSwitchKey("123", NumberKeyboard.Name, 0.15f), LanguageKey(0.10f),
+            LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, 0.105f), SpaceKey()
+        ) + punctuation + ReturnKey()
+
         fun buildStandardLayout(
             showNumberRow: Boolean = false,
             bottomRowPreset: BottomRowLayoutPreset = BottomRowLayoutPreset.Standard,
-            applyCustom: Boolean = true
+            applyCustom: Boolean = true,
+            fixedSwitch: Boolean = false
         ): List<List<KeyDef>> {
             val bottomRow = when (bottomRowPreset) {
                 BottomRowLayoutPreset.Standard -> listOf(
@@ -493,7 +516,20 @@ class TextKeyboard private constructor(
             }
             val core = Layout.dropLast(1) + listOf(bottomRow)
             val rows = if (showNumberRow) listOf(numberRowKeys(split = false)) + core else core
-            return if (applyCustom) CustomKeyboardLayoutManager.applyOverrides(rows, isSplit = false) else rows
+            val rendered = if (applyCustom) CustomKeyboardLayoutManager.applyOverrides(rows, isSplit = false) else rows
+            return if (fixedSwitch) withStandardSwitches(rendered, bottomRowPreset) else rendered
+        }
+
+        internal fun withStandardSwitches(
+            rendered: List<List<KeyDef>>, bottomRowPreset: BottomRowLayoutPreset
+        ): List<List<KeyDef>> {
+            val last = rendered.last()
+            val punctuation = when (bottomRowPreset) {
+                BottomRowLayoutPreset.Standard -> listOf(last[1], last[4])
+                BottomRowLayoutPreset.PunctuationRight -> listOf(last[3], last[4])
+                BottomRowLayoutPreset.CompactSpace -> listOf(last[3])
+            }
+            return rendered.dropLast(1) + listOf(fixedRow(punctuation))
         }
 
         fun buildSplitLayout(
@@ -501,7 +537,8 @@ class TextKeyboard private constructor(
             redundantMode: SplitMiddleRedundantMode = SplitMiddleRedundantMode.FG,
             showNumberRow: Boolean = false,
             applyCustom: Boolean = true,
-            widthMode: TabletSplitWidthMode = TabletSplitWidthMode.Compact
+            widthMode: TabletSplitWidthMode = TabletSplitWidthMode.Compact,
+            fixedSwitch: Boolean = false
         ): List<List<KeyDef>> {
             val gap = widthMode.splitGapPercent()
             val half = (1f - gap) / 2f
@@ -627,7 +664,24 @@ class TextKeyboard private constructor(
 
             val core = listOf(row1, row2, row3, row4)
             val rows = if (showNumberRow) listOf(numberRowKeys(split = true, widthMode = widthMode)) + core else core
-            return if (applyCustom) CustomKeyboardLayoutManager.applyOverrides(rows, isSplit = true) else rows
+            val rendered = if (applyCustom) CustomKeyboardLayoutManager.applyOverrides(rows, isSplit = true) else rows
+            return if (fixedSwitch) withSplitSwitches(rendered, commaPeriodBottom, widthMode) else rendered
+        }
+
+        internal fun withSplitSwitches(
+            rendered: List<List<KeyDef>>, commaPeriodBottom: Boolean, widthMode: TabletSplitWidthMode
+        ): List<List<KeyDef>> {
+            val gap = widthMode.splitGapPercent()
+            val half = (1f - gap) / 2f
+            val last = rendered.last()
+            val rightPunctuation = if (commaPeriodBottom) listOf(last[2], last[6]) else emptyList()
+            val fixed = listOf(
+                LayoutSwitchKey("123", NumberKeyboard.Name, 0.15f), LanguageKey(0.10f),
+                SpaceKey(percentWidth = half - 0.25f), SpacerKey(gap),
+                SpaceKey(percentWidth = half * (if (commaPeriodBottom) 0.18f else 0.42f), viewId = R.id.button_space_right),
+                LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, half * 0.23f)
+            ) + rightPunctuation + ReturnKey(half * (if (commaPeriodBottom) 0.24f else 0.35f))
+            return rendered.dropLast(1) + listOf(fixed)
         }
 
         val Layout: List<List<KeyDef>> = listOf(
@@ -747,6 +801,7 @@ class TextKeyboard private constructor(
     private val keepLettersUppercase by AppPrefs.getInstance().keyboard.keepLettersUppercase
 
     init {
+        lang.contentDescription = context.getString(R.string.keyboard_switch_title)
         updateLangSwitchKey(showLangSwitchKey.getValue())
         showLangSwitchKey.registerOnChangeListener(showLangSwitchKeyListener)
         nineKeySidebar?.apply {
@@ -754,6 +809,16 @@ class TextKeyboard private constructor(
             onSyllableSelect = { syllable -> onAction(KeyAction.NineKeyLockSyllableAction(syllable)) }
             onUnlockLastSyllable = { onAction(KeyAction.NineKeyUnlockSyllableAction) }
             onEnglishWordSelect = { word -> onAction(KeyAction.NineKeyCommitEnglishAction(word)) }
+        }
+    }
+
+    fun updateDoubleState(c: DoubleComposition?) {
+        if (c == null) return updateNineKeyState("")
+        nineKeySidebar?.renderDouble(c)
+        nineKeyHasComposing = true
+        nineKeyClearButton?.let {
+            it.mainText.setText(R.string.nine_key_reset)
+            it.contentDescription = context.getString(R.string.t9_double_clear)
         }
     }
 
@@ -844,21 +909,48 @@ class TextKeyboard private constructor(
         super.onAction(transformed, source)
     }
 
-    override fun onAttach() {
-        capsState = CapsState.None
-        updateCapsButtonIcon()
-        updateAlphabetKeys()
+    private var nineKeyFontsReady = false
+
+    override fun onDetach() {
+        super.onDetach()
+        // A detached nine-key layout may contain tentative syllables or user text.
         if (languageLayout == LanguageLayout.NineKeyPinyin) {
-            textKeys.forEach { ScriptTypeface.apply(it.mainText, it.mainText.text) }
+            updateNineKeyState("")
+            nineKeySidebar?.scrollTo(0, 0)
+        }
+    }
+
+    private var attachedWithUppercase: Boolean? = null
+
+    override fun onAttach() {
+        // A paired Latin layout keeps its key faces. Rebind when Shift, an
+        // uppercase preference or a language-specific script requires it.
+        val uppercase = keepLettersUppercase
+        if (attachedWithUppercase != uppercase || capsState != CapsState.None || languageLayout.isScript) {
+            capsState = CapsState.None
+            updateCapsButtonIcon()
+            updateAlphabetKeys()
+            attachedWithUppercase = uppercase
+        }
+        if (languageLayout == LanguageLayout.NineKeyPinyin) {
+            if (!nineKeyFontsReady) {
+                textKeys.forEach { ScriptTypeface.apply(it.mainText, it.mainText.text) }
+                nineKeyFontsReady = true
+            }
             updateNineKeyState("")
         }
     }
 
+    private var lastReturnDrawable = 0
+
     override fun onReturnDrawableUpdate(returnDrawable: Int) {
+        if (lastReturnDrawable == returnDrawable) return
         `return`.img.imageResource = returnDrawable
+        lastReturnDrawable = returnDrawable
     }
 
     override fun onPunctuationUpdate(mapping: Map<String, String>) {
+        if (punctuationMapping == mapping) return
         punctuationMapping = mapping
         updatePunctuationKeys()
     }
@@ -943,6 +1035,10 @@ class TextKeyboard private constructor(
                 val t9Zone = dualNineKeyT9Zone(layoutConfig.splitWidthMode)
                 if (visible) t9Zone * 0.445f else t9Zone * (0.445f + 0.145f)
             }
+            splitLayout && layoutConfig.fixedSwitch -> {
+                val half = (1f - layoutConfig.splitWidthMode.splitGapPercent()) / 2f
+                half - if (visible) 0.25f else 0.15f
+            }
             splitLayout -> {
                 val half = (1f - layoutConfig.splitWidthMode.splitGapPercent()) / 2f
                 val (baseSpace, langWidth) = when {
@@ -966,7 +1062,7 @@ class TextKeyboard private constructor(
 
     private fun updateAlphabetKeys() {
         textKeys.forEach {
-            if (it.def !is KeyDef.Appearance.AltText) return
+            if (it.def !is KeyDef.Appearance.AltText) return@forEach
             if (languageLayout.isScript) {
                 it.mainText.text = languageLayout.label(it.def.displayText, capsState != CapsState.None)
                 ScriptTypeface.apply(it.mainText, it.mainText.text)

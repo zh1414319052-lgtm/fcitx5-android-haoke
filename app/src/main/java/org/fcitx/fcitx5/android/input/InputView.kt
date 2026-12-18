@@ -5,6 +5,8 @@
 
 package org.fcitx.fcitx5.android.input
 
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Point
@@ -20,7 +22,6 @@ import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
-import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.keyboard.CustomKeyboardLayoutManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
@@ -109,6 +110,9 @@ class InputView(
     private val kawaiiBar = KawaiiBarComponent()
     private val horizontalCandidate = HorizontalCandidateComponent()
     private val keyboardWindow = KeyboardWindow()
+    internal val offline = org.fcitx.fcitx5.android.input.keyboard.OfflineTyping(
+        this, keyboardWindow::displayDouble, horizontalCandidate::updateCorrections
+    )
     private val symbolPicker = symbolPicker()
     private val emojiPicker = emojiPicker()
     private val emoticonPicker = emoticonPicker()
@@ -152,7 +156,6 @@ class InputView(
     private val splitMiddleRedundantKeys = keyboardPrefs.splitMiddleRedundantKeys
     private val showNumberRowOnTextKeyboard = keyboardPrefs.showNumberRowOnTextKeyboard
     private val bottomRowLayoutPreset = keyboardPrefs.bottomRowLayoutPreset
-    private val keyboardFlushBottom = keyboardPrefs.keyboardFlushBottom
     private val candidateBarHeight = keyboardPrefs.candidateBarHeight
     private val candidateBarFontSize = keyboardPrefs.candidateBarFontSize
 
@@ -166,7 +169,7 @@ class InputView(
         keyboardSidePaddingLandscape,
         keyboardBottomPadding,
         keyboardBottomPaddingLandscape,
-        keyboardFlushBottom,
+        keyboardPrefs.keyboardFlushBottom,
         tabletKeyboardLayout,
         tabletCompactDock,
         tabletNineKeyMode,
@@ -182,7 +185,58 @@ class InputView(
         keyboardHeightPercentBase,
     )
 
+    private var lastLeftPadding = -1
+    private var lastRightPadding = -1
     private var isKeyboardViewReady = false
+    private var sideInsetLeft = 0
+    private var sideInsetRight = 0
+    internal var bottomSafeArea = 0
+        private set
+    private val insetPosition = IntArray(2)
+    private var lastInsets: WindowInsetsCompat? = null
+    private val refreshInsets = Runnable { applySafeArea() }
+
+    // Some devices fit the input area before delivering the insets. Only reserve
+    // the portion of a system bar that actually intersects this view.
+    private fun applySafeArea() {
+        if (!isAttachedToWindow || !isKeyboardViewReady) return
+        val insets = ViewCompat.getRootWindowInsets(this) ?: lastInsets ?: return
+        val edges = insets.getInsets(
+            WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout()
+        )
+        val measured = width > 0 && height > 0
+        if (measured) getLocationInWindow(insetPosition)
+        val consumedBottom = if (measured) rootView.height - height - insetPosition[1] else 0
+        val nextBottom = if (ignoreSystemWindowInsets) 0 else
+            insets.keyboardBottom(keyboardFlushBottom, imeButtonStripHeight(), consumedBottom)
+        val nextLeft = if (ignoreSystemWindowInsets) 0 else
+            KeyboardInsets.side(edges.left, if (measured) insetPosition[0] else 0, 0, false)
+        val nextRight = if (ignoreSystemWindowInsets) 0 else
+            KeyboardInsets.side(edges.right, if (measured) rootView.width - width - insetPosition[0] else 0, 0, false)
+        val sidesChanged = sideInsetLeft != nextLeft || sideInsetRight != nextRight
+        val bottomChanged = bottomSafeArea != nextBottom
+        sideInsetLeft = nextLeft
+        sideInsetRight = nextRight
+        bottomSafeArea = nextBottom
+        if (sidesChanged || floating.enabled && bottomChanged) updateKeyboardSize()
+        else if (bottomChanged) updateBottomSpace(false)
+    }
+
+    private fun updateBottomSpace(isFloating: Boolean) {
+        val lp = bottomPaddingSpace.layoutParams as? LayoutParams ?: return
+        val padding = if (isFloating) 0 else keyboardBottomPaddingPx
+        val margin = if (isFloating) 0 else bottomSafeArea
+        if (lp.height != padding || lp.bottomMargin != margin) {
+            lp.height = padding
+            lp.bottomMargin = margin
+            bottomPaddingSpace.layoutParams = lp
+        }
+    }
+
+    internal fun refreshSystemBars() {
+        removeCallbacks(refreshInsets)
+        post(refreshInsets)
+    }
 
     private fun effectiveCandidateBarHeightDp(): Int {
         val configured = candidateBarHeight.getValue()
@@ -247,7 +301,9 @@ class InputView(
 
     @Keep
     private val onKeyboardSizeChangeListener = ManagedPreferenceProvider.OnChangeListener { key ->
+        if (key == keyboardPrefs.showKeyAltSymbols.key) keyboardWindow.refreshLegends()
         if (keyboardSizePrefs.any { it.key == key }) {
+            keyboardWindow.discardPreviousLayout()
             updateKeyboardSize()
         }
     }
@@ -257,17 +313,18 @@ class InputView(
         post { updateKeyboardSize() }
     }
 
+    private val floating = FloatingKeyboard(this) { updateKeyboardSize() }
+    val floatingBounds get() = floating.bounds
+
     val keyboardView: View
 
     init {
         // MUST call before any operation
+        keyboardWindow.offline = offline
         setupScope()
 
-        // restore punctuation mapping in case of InputView recreation
-        fcitx.launchOnReady {
-            punctuation.updatePunctuationMapping(it.statusAreaActionsCached)
-        }
-
+        // onStartHandleFcitxEvent restores status and punctuation together from
+        // the same cached IME, including when the input view is recreated.
         // make sure KeyboardWindow's view has been created before it receives any broadcast
         windowManager.addEssentialWindow(keyboardWindow, createView = true)
         windowManager.addEssentialWindow(symbolPicker)
@@ -297,6 +354,10 @@ class InputView(
                 topOfParent()
                 centerHorizontally()
             })
+            add(offline.strip, lParams(matchParent, dp(effectiveCandidateBarHeightDp())) {
+                topOfParent()
+                centerHorizontally()
+            })
             add(leftPaddingSpace, lParams {
                 below(kawaiiBar.view)
                 startOfParent()
@@ -323,7 +384,7 @@ class InputView(
 
         isKeyboardViewReady = true
         keyboardWindow.onLayoutGeometryMayHaveChanged = { updateKeyboardSize() }
-        updateKeyboardSize()
+        kawaiiBar.onToggleFloating = { floating.toggle() }
 
         add(preedit.ui.root, lParams(matchParent, wrapContent) {
             above(keyboardView)
@@ -333,6 +394,11 @@ class InputView(
             centerHorizontally()
             bottomOfParent()
         })
+        add(floating.grip, lParams(matchParent, floating.gripHeight) {
+            above(keyboardView)
+            centerHorizontally()
+        })
+        updateKeyboardSize()
         add(popup.root, lParams(matchParent, matchParent) {
             centerVertically()
             centerHorizontally()
@@ -345,32 +411,40 @@ class InputView(
 
     private fun updateKeyboardSize() {
         if (!isKeyboardViewReady) return
-        val geometry = computeKeyboardGeometry()
+        val barHeight = dp(effectiveCandidateBarHeightDp())
+        val box = floating.measure(barHeight)
+        val docked = computeKeyboardGeometry()
+        val geometry = if (box == null) docked else docked.copy(
+            heightPx = (box.height - barHeight - floating.gripHeight).coerceAtLeast(1),
+            useSplitTextLayout = false, useNineKeyDualLayout = false,
+            isLargeScreenActive = false, leftPaddingPx = 0, rightPaddingPx = 0
+        )
+        val targetWidth = box?.width ?: matchParent
+        listOf(keyboardView, preedit.ui.root, floating.grip).forEach { child ->
+            if (child.layoutParams != null && child.layoutParams.width != targetWidth) {
+                child.updateLayoutParams { width = targetWidth }
+            }
+        }
         keyboardWindow.updateLayoutOptions(
             splitEnabled = geometry.useSplitTextLayout,
             nineKeyDualEnabled = geometry.useNineKeyDualLayout
         )
         kawaiiBar.updateTabletLayoutButtonVisibility(geometry.isLargeScreenActive)
-        if (kawaiiBar.view.layoutParams != null) {
-            kawaiiBar.view.updateLayoutParams {
-                height = dp(effectiveCandidateBarHeightDp())
-            }
+        if (offline.strip.layoutParams?.height != barHeight) {
+            offline.strip.updateLayoutParams { height = barHeight }
         }
-        if (windowManager.view.layoutParams != null) {
-            windowManager.view.updateLayoutParams {
-                height = geometry.heightPx
-            }
+        if (kawaiiBar.view.layoutParams?.height != barHeight) {
+            kawaiiBar.view.updateLayoutParams { height = barHeight }
         }
-        if (bottomPaddingSpace.layoutParams != null) {
-            bottomPaddingSpace.updateLayoutParams<LayoutParams> {
-                height = keyboardBottomPaddingPx
-                if (keyboardFlushBottom.getValue()) {
-                    bottomMargin = 0
-                }
-            }
+        if (windowManager.view.layoutParams?.height != geometry.heightPx) {
+            windowManager.view.updateLayoutParams { height = geometry.heightPx }
         }
-        val leftPad = geometry.leftPaddingPx
-        val rightPad = geometry.rightPaddingPx
+        updateBottomSpace(box != null)
+        val leftPad = KeyboardInsets.side(sideInsetLeft, 0, geometry.leftPaddingPx, box != null)
+        val rightPad = KeyboardInsets.side(sideInsetRight, 0, geometry.rightPaddingPx, box != null)
+        // The old constraints still apply to the same window when just the
+        // language changes. Reassigning them triggers a second traversal.
+        if (leftPad == lastLeftPadding && rightPad == lastRightPadding) return
         if (leftPad == 0 && rightPad == 0) {
             // hide side padding space views when unnecessary
             leftPaddingSpace.visibility = GONE
@@ -417,25 +491,40 @@ class InputView(
         }
         preedit.ui.root.setPadding(leftPad, 0, rightPad, 0)
         kawaiiBar.view.setPadding(leftPad, 0, rightPad, 0)
+        if (windowManager.view.layoutParams is LayoutParams) {
+            lastLeftPadding = leftPad
+            lastRightPadding = rightPad
+        }
+    }
+
+    fun finishEditor() {
+        keyboardWindow.finishEditor()
+        offline.finish()
     }
 
     fun onScreenConfigChanged() {
+        keyboardWindow.discardPreviousLayout()
         updateKeyboardSize()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        floating.position(keyboardView, preedit.ui.root)
+        if (changed) refreshSystemBars()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (w != oldw && w > 0) {
+        if ((w != oldw || h != oldh) && w > 0 && h > 0) {
             post { updateKeyboardSize() }
         }
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        if (bottomPaddingSpace.layoutParams is LayoutParams) {
-            bottomPaddingSpace.updateLayoutParams<LayoutParams> {
-                bottomMargin = getNavBarBottomInset(insets)
-            }
-        }
+        lastInsets = WindowInsetsCompat.toWindowInsetsCompat(insets)
+        // The decor navigation frame is laid out after the IME on some ROMs.
+        applySafeArea()
+        refreshSystemBars()
         return insets
     }
 
@@ -452,7 +541,9 @@ class InputView(
         }
         broadcaster.onStartInput(info, capFlags)
         returnKeyDrawable.updateDrawableOnEditorInfo(info)
-        if (focusChangeResetKeyboard || !restarting) {
+        if (org.fcitx.fcitx5.android.input.keyboard.TrialKeyboard.takeHandwriting(info)) {
+            windowManager.attachWindow(org.fcitx.fcitx5.android.input.handwriting.HandwritingWindow())
+        } else if (focusChangeResetKeyboard || !restarting) {
             windowManager.attachWindow(KeyboardWindow)
         }
     }
@@ -473,8 +564,10 @@ class InputView(
     override fun handleFcitxEvent(it: FcitxEvent<*>) {
         when (it) {
             is FcitxEvent.CandidateListEvent -> {
+                offline.nativeCandidates(it.data.candidates.take(20).map { word -> word.text })
                 broadcaster.onCandidateUpdate(it.data)
             }
+            is FcitxEvent.CommitStringEvent -> offline.nativeCleared()
             is FcitxEvent.ClientPreeditEvent -> {
                 preeditEmptyState.updatePreeditEmptyState(clientPreedit = it.data)
                 broadcaster.onClientPreeditUpdate(it.data)
@@ -487,7 +580,7 @@ class InputView(
                 broadcaster.onImeUpdate(it.data)
             }
             is FcitxEvent.StatusAreaEvent -> {
-                punctuation.updatePunctuationMapping(it.data.actions)
+                punctuation.updatePunctuationMapping(it.data.actions, it.data.im.languageCode)
                 broadcaster.onStatusAreaUpdate(it.data.actions)
                 broadcaster.onImeUpdate(it.data.im)
             }
@@ -513,6 +606,10 @@ class InputView(
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(refreshInsets)
+        punctuation.cancelPending()
+        finishEditor()
+        kawaiiBar.onToggleFloating = null
         keyboardWindow.onLayoutGeometryMayHaveChanged = null
         CustomKeyboardLayoutManager.removeOnChangeListener(onCustomLayoutChangeListener)
         advancedPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)

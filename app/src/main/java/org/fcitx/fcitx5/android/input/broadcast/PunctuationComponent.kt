@@ -4,6 +4,12 @@
  */
 package org.fcitx.fcitx5.android.input.broadcast
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
+import timber.log.Timber
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.core.Action
@@ -30,26 +36,47 @@ class PunctuationComponent :
 
     fun transform(p: String) = mapping.getOrDefault(p, p)
 
-    fun updatePunctuationMapping(actions: Array<Action>) {
-        enabled = actions.any {
-            // TODO: A better way to check if punctuation mapping is enabled
-            it.name == "punctuation" && it.icon == "fcitx-punc-active"
-        }
-        service.lifecycleScope.launch {
-            mapping = if (enabled) {
-                fcitx.runOnReady {
-                    val items = PunctuationManager.load(this, inputMethodEntryCached.languageCode)
-                    val map = HashMap<String, String>()
-                    items.forEach {
-                        // use first entry as mapping value
-                        if (!map.containsKey(it.key)) {
-                            map[it.key] = it.mapping
+    private var pending: Job? = null
+    private var requestedLanguage: String? = null
+
+    fun cancelPending() {
+        pending?.cancel()
+        pending = null
+        requestedLanguage = null
+    }
+
+    private fun apply(next: Map<String, String>) {
+        if (mapping == next) return
+        mapping = next
+        broadcaster.onPunctuationUpdate(next)
+    }
+
+    fun updatePunctuationMapping(actions: Array<Action>, language: String) {
+        enabled = actions.any { it.name == "punctuation" && it.icon == "fcitx-punc-active" }
+        if (enabled && requestedLanguage == language && pending?.isActive == true) return
+        val previous = requestedLanguage
+        cancelPending()
+        if (!enabled || previous != language) apply(emptyMap())
+        if (!enabled) return
+        requestedLanguage = language
+        pending = service.lifecycleScope.launch {
+            try {
+                val next = withContext(Dispatchers.Default) {
+                    fcitx.runOnReady {
+                        val result = HashMap<String, String>()
+                        PunctuationManager.load(this, language).forEach { entry ->
+                            if (entry.key !in result) result[entry.key] = entry.mapping
                         }
+                        result
                     }
-                    map
                 }
-            } else emptyMap()
-            broadcaster.onPunctuationUpdate(mapping)
+                coroutineContext.ensureActive()
+                if (requestedLanguage == language && enabled) apply(next)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.w(error, "Unable to refresh punctuation mapping")
+            }
         }
     }
 }

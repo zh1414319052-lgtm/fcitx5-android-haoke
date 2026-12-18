@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.data.prefs
 
+import org.fcitx.fcitx5.android.input.keyboard.GlobePolicy
 import android.content.SharedPreferences
 import android.os.Build
 import androidx.annotation.Keep
@@ -39,6 +40,24 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
     inner class Internal : ManagedPreferenceInternal(sharedPreferences) {
         val bundledClearUrls = bool("bundled_clearurls", false)
         val firstRun = bool("first_run", true)
+        // Blank until the user explicitly selects a layout in the quick-start flow.
+        val selectedKeyboard = string("v8_selected_keyboard", "")
+        val lastGlobeKeyboard = string("v9_last_globe_keyboard", "")
+        fun rememberGlobe(method: String) {
+            if (method.isNotBlank() && method != GlobePolicy.ENGLISH &&
+                lastGlobeKeyboard.getValue() != method) lastGlobeKeyboard.setValue(method)
+        }
+        fun rememberSwitch(method: String) {
+            rememberGlobe(method)
+            if (method.isNotBlank() && selectedKeyboard.getValue().isNotBlank()) selectedKeyboard.setValue(method)
+        }
+        val quickStartPending = bool("v8_quick_start", false)
+        val floatEnabled = bool("float_keyboard_enabled", false)
+        val floatPortrait = string("float_keyboard_portrait", "")
+        val floatLandscape = string("float_keyboard_landscape", "")
+        val t9Double = bool("t9_double", false)
+        val t9DoubleMap = string("t9_double_custom_map", "")
+        val t9DoublePreset = string("t9_double_preset", "xiaohe")
         val lastSymbolLayout = string("last_symbol_layout", PickerWindow.Key.Symbol.name)
         val lastPickerType = string("last_picker_type", PickerWindow.Key.Emoji.name)
         val verboseLog = bool("verbose_log", false)
@@ -190,8 +209,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             switch(R.string.show_lang_switch_key, "show_lang_switch_key", true)
         val langSwitchKeyBehavior = enumList(
             R.string.lang_switch_key_behavior,
-            "lang_switch_key_behavior",
-            LangSwitchBehavior.Enumerate
+            "v9_lang_switch_key_behavior",
+            LangSwitchBehavior.valueOf(GlobePolicy.initialTap(
+                sharedPreferences.all["lang_switch_key_behavior"] as? String
+            ))
         ) { showLangSwitchKey.getValue() }
 
         val autoLayoutMode = enumList(
@@ -296,6 +317,9 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             false
         )
 
+        val fixedSwitch = switch(R.string.fixed_switch_keys, "fixed_switch_keys", false)
+        val localCorrections = switch(R.string.local_corrections, "local_corrections", true)
+
         val bottomRowLayoutPreset = enumList(
             R.string.bottom_row_layout_preset,
             "bottom_row_layout_preset",
@@ -378,7 +402,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             R.string.keyboard_flush_bottom,
             "keyboard_flush_bottom",
             false,
-            summary = R.string.keyboard_flush_bottom_summary
+            summary = R.string.keyboard_bottom_auto
         )
 
         val horizontalCandidateScrollable = switch(

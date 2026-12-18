@@ -596,8 +596,9 @@ abstract class BaseKeyboard(
         // do nothing by default
     }
 
+    @CallSuper
     open fun onDetach() {
-        // do nothing by default
+        touchTarget.clear()
     }
 
 }

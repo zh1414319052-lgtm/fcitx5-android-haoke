@@ -1,8 +1,8 @@
 param(
-    [string]$BuildDirectory = 'D:\haoke-build\fcitx5-source-20261106',
-    [string]$Version = '0.1.3-haoke.7',
-    [int]$VersionCode = 11307,
-    [string]$Identity = '',
+    [string]$BuildDirectory = $env:FCITX_BUILD_DIR,
+    [string]$Version = '0.1.3-haoke.9',
+    [int]$VersionCode = 11309,
+    [string]$Identity = $env:FCITX_SIGNING_IDENTITY,
     [bool]$UpdatesEnabled = $true,
     [switch]$Unsigned,
     [switch]$SkipTests,
@@ -11,15 +11,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($BuildDirectory -match '[^\x00-\x7F]') { throw 'Use the established ASCII build directory.' }
-if (-not $Identity) {
-    foreach ($candidate in @(
-        'Z:\password\signing\android\fcitx5-haoke-release\signing-identity.json',
-        '\\192.168.31.28\Home1\password\signing\android\fcitx5-haoke-release\signing-identity.json',
-        "$env:LOCALAPPDATA\Haoke\AndroidSigning\fcitx5-haoke-release\signing-identity.json"
-    )) {
-        if (Test-Path -LiteralPath $candidate) { $Identity = $candidate; break }
-    }
-}
+if (-not $Unsigned -and -not $Identity) { throw 'Pass -Identity for your own signing identity, or use -Unsigned.' }
 $CertificateSha256 = ''
 if (-not $Unsigned) {
     $publicIdentity = Get-Content -LiteralPath $Identity -Raw | ConvertFrom-Json
@@ -29,9 +21,12 @@ if (-not $Unsigned) {
 }
 # Signing is external to Gradle. This script never creates or replaces a product key.
 if ($env:SIGN_KEY -or $env:SIGN_KEY_PWD -or $env:SIGN_KEY_ALIAS) { throw 'Unset inherited signing variables; the prepared release must be unsigned.' }
-$jbr = 'C:\Program Files\Android\Android Studio\jbr'
-$sdk = 'C:\Users\Administrator\AppData\Local\Android\Sdk'
-$hostTools = 'D:\haoke-build\fcitx5-toolchain\ucrt64'
+$jbr = $env:JAVA_HOME
+if (-not $jbr) { $jbr = "$env:ProgramFiles/Android/Android Studio/jbr" }
+$sdk = $env:ANDROID_HOME
+if (-not $sdk) { $sdk = "$env:LOCALAPPDATA/Android/Sdk" }
+$hostTools = $env:FCITX_HOST_TOOLS
+if (-not $jbr -or -not $sdk -or -not $hostTools -or -not $BuildDirectory) { throw 'Set JAVA_HOME, ANDROID_HOME, FCITX_HOST_TOOLS and FCITX_BUILD_DIR first.' }
 & robocopy $PSScriptRoot $BuildDirectory /E /XD build .gradle .cxx .kotlin "$PSScriptRoot\third-party" /NFL /NDL /NJH /NJS /NP
 if ($LASTEXITCODE -ge 8) { throw "Source copy failed: $LASTEXITCODE" }
 $env:JAVA_HOME = $jbr

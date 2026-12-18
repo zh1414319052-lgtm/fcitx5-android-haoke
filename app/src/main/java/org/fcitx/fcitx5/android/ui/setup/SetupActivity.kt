@@ -63,7 +63,10 @@ class SetupActivity : FragmentActivity() {
             setOnClickListener {
                 if (viewPager.currentItem != SetupPage.entries.size - 1)
                     viewPager.currentItem += 1
-                else finish()
+                else {
+                    setResult(RESULT_OK)
+                    finish()
+                }
             }
         }
         viewPager = binding.viewpager.apply {

@@ -13,7 +13,6 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestion
 import android.view.inputmethod.InlineSuggestionsResponse
-import android.view.inputmethod.InputMethodSubtype
 import android.widget.FrameLayout
 import android.widget.ViewAnimator
 import android.widget.inline.InlineContentView
@@ -201,12 +200,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     private val hideKeyboardCallback = View.OnClickListener {
-        service.requestHideSelf(0)
+        service.hideKeyboard()
     }
 
     private val swipeDownExpandCallback = CustomGestureView.OnGestureListener { _, e ->
-        if (e.type == CustomGestureView.GestureType.Up && e.totalY > 0) {
-            service.requestHideSelf(0)
+        if (e.type == CustomGestureView.GestureType.Up && e.totalY > abs(e.totalX)) {
+            service.hideKeyboard()
             true
         } else false
     }
@@ -237,7 +236,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 CustomGestureView.GestureType.Up -> {
                     val handled = when (angle) {
                         in -45f..45f if distance > v.swipeThresholdX -> {
-                            service.requestHideSelf(0)
+                            service.hideKeyboard()
                             true
                         }
                         !in -45f..45f if distance > v.swipeThresholdY -> {
@@ -256,17 +255,41 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         }
 
         if (e.type == CustomGestureView.GestureType.Up && abs(e.totalY) > abs(e.totalX) && e.totalY > 0) {
-            service.requestHideSelf(0)
+            service.hideKeyboard()
             true
         } else false
     }
 
-    private var voiceInputSubtype: Pair<String, InputMethodSubtype>? = null
+    private var privateEditor = true
 
-    private val switchToVoiceInputCallback = View.OnClickListener {
-        val (id, subtype) = voiceInputSubtype ?: return@OnClickListener
-        InputMethodUtil.switchInputMethod(service, id, subtype)
+    private fun openVoiceGuide() {
+        if (privateEditor) return
+        runCatching { AppUtil.launchVoiceGuide(service) }.onFailure { showVoiceFailure() }
     }
+
+    private fun showVoiceFailure() {
+        android.widget.Toast.makeText(service, R.string.voice_failed, android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    private fun startVoice(button: View) {
+        if (privateEditor) return
+        if (!showVoiceInputButton) return openVoiceGuide()
+        try {
+            // Never route dictation to a different provider after uninstall or disable.
+            val methods = InputMethodUtil.listVoiceInputMethods()
+            val selected = methods.firstOrNull { it.first.id == preferredVoiceInput }
+                ?: methods.singleOrNull()?.takeIf { preferredVoiceInput.isEmpty() }
+                ?: return openVoiceGuide()
+            InputMethodUtil.switchInputMethod(service, selected.first.id, selected.second)
+            button.postDelayed({
+                if (button.isShown && !privateEditor && InputMethodUtil.isSelected()) showVoiceFailure()
+            }, 1000L)
+        } catch (_: RuntimeException) {
+            showVoiceFailure()
+        }
+    }
+
+    var onToggleFloating: (() -> Unit)? = null
 
     private val idleUi: IdleUi by lazy {
         IdleUi(context, theme, popup, commonKeyActionListener).apply {
@@ -298,6 +321,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 onGestureListener = swipeHideKeyboardCallback
             }
             buttonsUi.apply {
+                voiceButton.setOnClickListener(::startVoice)
+                voiceButton.setOnLongClickListener { openVoiceGuide(); true }
+                floatButton.setOnClickListener { onToggleFloating?.invoke() }
                 undoButton.setOnClickListener {
                     service.sendCombinationKeyEvents(KeyEvent.KEYCODE_Z, ctrl = true)
                 }
@@ -392,6 +418,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     private val candidateUi by lazy {
         CandidateUi(context, theme, horizontalCandidate.view).apply {
+            hideButton.apply {
+                setOnClickListener(hideKeyboardCallback)
+                swipeEnabled = true
+                swipeThresholdY = dp(HEIGHT.toFloat())
+                onGestureListener = swipeDownExpandCallback
+            }
             expandButton.apply {
                 swipeEnabled = true
                 swipeThresholdY = dp(HEIGHT.toFloat())
@@ -449,7 +481,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     // should be used with setExpandButtonToAttach or setExpandButtonToDetach
     private fun setExpandButtonEnabled(enabled: Boolean) {
-        candidateUi.expandButton.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
+        candidateUi.expandButton.visibility = if (enabled) View.VISIBLE else View.GONE
     }
 
     private fun switchUiByState(state: KawaiiBarStateMachine.State) {
@@ -528,13 +560,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             idleUi.inlineSuggestionsBar.clear()
         }
-        voiceInputSubtype = InputMethodUtil.findVoiceSubtype(preferredVoiceInput)
-        val shouldShowVoiceInput =
-            showVoiceInputButton && voiceInputSubtype != null && !capFlags.has(CapabilityFlag.Password)
-        idleUi.setHideKeyboardIsVoiceInput(
-            shouldShowVoiceInput,
-            if (shouldShowVoiceInput) switchToVoiceInputCallback else hideKeyboardCallback
-        )
+        privateEditor = capFlags.has(CapabilityFlag.Password)
+        idleUi.buttonsUi.voiceButton.visibility = if (privateEditor) View.GONE else View.VISIBLE
+        idleUi.setHideKeyboardIsVoiceInput(false, hideKeyboardCallback)
         evalIdleUiState()
     }
 

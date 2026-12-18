@@ -5,16 +5,11 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import org.fcitx.fcitx5.android.FcitxApplication
-import java.io.BufferedInputStream
 import java.io.File
 import java.io.InputStream
 import java.util.Locale
-import java.util.zip.ZipInputStream
 
 object RimeDataImportManager {
-
-    private const val MAX_ZIP_ENTRIES = 2000
-    private const val MAX_TOTAL_BYTES = 200L * 1024L * 1024L
 
     private val ALLOWED_EXTENSIONS = setOf(
         "yaml", "yml", "txt", "lua", "gram", "ocd", "ocd2", "json", "bin", "csv", "schema", "dict"
@@ -90,103 +85,33 @@ object RimeDataImportManager {
 
     fun importZipStream(input: InputStream, targetDir: File): ImportSummary {
         targetDir.mkdirs()
-        val entries = ArrayList<Pair<String, ByteArray>>()
-        var totalBytes = 0L
-
-        ZipInputStream(BufferedInputStream(input)).use { zis ->
-            var count = 0
-            while (true) {
-                val entry = zis.nextEntry ?: break
-                count++
-                if (count > MAX_ZIP_ENTRIES) {
-                    throw IllegalArgumentException("Archive contains too many entries (>$MAX_ZIP_ENTRIES)")
-                }
-                if (entry.isDirectory) {
-                    zis.closeEntry()
-                    continue
-                }
-                val safePath = sanitizeRelativePath(entry.name)
-                if (safePath == null || !isSupportedRimeFileName(safePath)) {
-                    zis.closeEntry()
-                    continue
-                }
-                val data = zis.readBytes()
-                totalBytes += data.size
-                if (totalBytes > MAX_TOTAL_BYTES) {
-                    throw IllegalArgumentException("Archive exceeds size limit (${MAX_TOTAL_BYTES / (1024 * 1024)} MB)")
-                }
-                entries.add(safePath to data)
-                zis.closeEntry()
-            }
-        }
-
-        if (entries.isEmpty()) {
-            throw IllegalArgumentException("No supported Rime scheme/dictionary files found in archive")
-        }
-
-        val commonTop = detectCommonSingleTopDir(entries.map { it.first })
-        val canonicalTarget = targetDir.canonicalFile
-        val schemas = ArrayList<String>()
-
-        for ((rawPath, bytes) in entries) {
-            val finalRel = if (commonTop != null) rawPath.removePrefix("$commonTop/") else rawPath
-            val safeRel = sanitizeRelativePath(finalRel) ?: continue
-            val outFile = File(canonicalTarget, safeRel).canonicalFile
-            if (!outFile.path.startsWith(canonicalTarget.path + File.separator) && outFile != canonicalTarget) {
-                throw SecurityException("Blocked path traversal entry: $rawPath")
-            }
-            outFile.parentFile?.mkdirs()
-            outFile.writeBytes(bytes)
-            if (safeRel.endsWith(".schema.yaml", ignoreCase = true)) {
-                schemas.add(safeRel.substringAfterLast('/'))
-            }
-        }
-
-        return ImportSummary(
-            importedFiles = entries.size,
-            schemaFiles = schemas.sorted(),
-            strippedTopDir = commonTop
-        )
-    }
-
-    fun importDocumentUri(context: Context, uri: Uri, targetDir: File = rimeUserDir(context)): ImportSummary {
-        val displayName = resolveDisplayName(context, uri) ?: "imported.yaml"
-        val lower = displayName.lowercase(Locale.ROOT)
-        val input = context.contentResolver.openInputStream(uri)
-            ?: throw IllegalStateException("Cannot open selected document")
-        return input.use { stream ->
-            if (lower.endsWith(".zip")) {
-                importZipStream(stream, targetDir)
-            } else {
-                val safeName = sanitizeRelativePath(displayName)?.substringAfterLast('/')
-                    ?: throw IllegalArgumentException("Invalid file name: $displayName")
-                if (!isSupportedRimeFileName(safeName)) {
-                    throw IllegalArgumentException("Unsupported Rime file type: $safeName")
-                }
-                targetDir.mkdirs()
-                val outFile = File(targetDir, safeName)
-                outFile.outputStream().use { out -> stream.copyTo(out) }
-                val schemas = if (safeName.endsWith(".schema.yaml", ignoreCase = true)) listOf(safeName) else emptyList()
-                ImportSummary(importedFiles = 1, schemaFiles = schemas)
-            }
+        ImportBatch(targetDir, targetDir).use { batch ->
+            batch.read("archive.zip", input)
+            batch.apply()
+            val written = batch.entries.filter { it.state == ImportBatch.State.WRITTEN }
+            return ImportSummary(written.size, written.filter { it.schema != null }.map { it.path }.sorted(), batch.stripped)
         }
     }
+
+    internal fun protectedDirectory(name: String) =
+        name.startsWith('.') || name in setOf("build", "sync", "trash", "installation") || name.endsWith(".userdb")
+
+    internal fun protectedFile(name: String) = name.startsWith('.') ||
+        name in setOf("installation.yaml", "user.yaml", "haoke_pinyin_t9.schema.yaml", "haoke_pinyin_t9.dict.yaml")
 
     fun listUserFiles(targetDir: File = rimeUserDir()): List<UserFileItem> {
         if (!targetDir.exists()) return emptyList()
         val result = ArrayList<UserFileItem>()
         targetDir.walkTopDown()
             .onEnter { dir ->
-                // Skip build cache & userdb directories so users focus on scheme/config files
-                val name = dir.name
-                name != "build" && !name.endsWith(".userdb")
+                dir == targetDir || (!protectedDirectory(dir.name.lowercase()) &&
+                    runCatching { dir.canonicalFile == File(dir.parentFile!!.canonicalFile, dir.name) }.getOrDefault(false))
             }
-            .filter { it.isFile }
+            .filter { it.isFile && !protectedFile(it.name.lowercase()) &&
+                runCatching { it.canonicalFile == File(it.parentFile!!.canonicalFile, it.name) }.getOrDefault(false) }
             .forEach { file ->
                 val rel = file.relativeTo(targetDir).path.replace('\\', '/')
-                if (rel != "installation.yaml" && rel != "user.yaml") {
-                    result.add(UserFileItem(rel, file, file.length()))
-                }
+                result.add(UserFileItem(rel, file, file.length()))
             }
         return result.sortedWith(
             compareByDescending<UserFileItem> { it.relativePath.endsWith(".schema.yaml") }
@@ -198,14 +123,7 @@ object RimeDataImportManager {
         item.file.delete()
     }.getOrDefault(false)
 
-    fun clearBuildCache(targetDir: File = rimeUserDir()) {
-        val buildDir = File(targetDir, "build")
-        if (buildDir.exists()) {
-            buildDir.deleteRecursively()
-        }
-    }
-
-    private fun resolveDisplayName(context: Context, uri: Uri): String? {
+    fun resolveDisplayName(context: Context, uri: Uri): String? {
         runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {

@@ -60,6 +60,19 @@ execute_process(
 )
 add_subdirectory("${haoke_rime_source}" fcitx5-rime)
 
+# Work around stale mapped pointers in the bundled librime dictionary builder.
+# Scope to this statically linked addon. Other modules and upstream archives stay intact.
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(haoke_rime_size_t m)
+else()
+    set(haoke_rime_size_t j)
+endif()
+target_sources(rime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/haoke-mapped-file.cpp")
+target_link_options(rime PRIVATE
+        "LINKER:--wrap=_ZN4rime10MappedFile6CreateE${haoke_rime_size_t}"
+        "LINKER:--wrap=_ZN4rime10MappedFile6ResizeE${haoke_rime_size_t}")
+
+
 install(FILES "haoke-pinyin-t9.conf"
         DESTINATION "${FCITX_INSTALL_PKGDATADIR}/inputmethod"
         COMPONENT config)

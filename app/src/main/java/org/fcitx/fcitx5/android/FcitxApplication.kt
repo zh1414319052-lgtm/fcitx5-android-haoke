@@ -129,6 +129,15 @@ class FcitxApplication : Application() {
 
         Timber.d("isDirectBootMode=$isDirectBootMode")
 
+        // Bootstrap defaults once. Existing profiles (including restored ones) keep their layout.
+        if (!isDirectBootMode && !sharedPrefs.contains("v8_quick_start")) {
+            val fresh = !sharedPrefs.contains("pid") && !sharedPrefs.contains("first_run") &&
+                !sharedPrefs.contains("bottom_row_layout_preset")
+            sharedPrefs.edit {
+                putBoolean("v8_quick_start", fresh)
+                if (fresh && !sharedPrefs.contains("fixed_switch_keys")) putBoolean("fixed_switch_keys", true)
+            }
+        }
         AppPrefs.init(sharedPrefs)
         // record last pid for crash logs
         AppPrefs.getInstance().internal.pid.apply {

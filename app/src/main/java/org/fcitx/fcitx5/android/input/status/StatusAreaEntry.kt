@@ -20,6 +20,7 @@ sealed class StatusAreaEntry(
             InputMethod,
             ReloadConfig,
             Keyboard,
+            Legend,
             ThemeList
         }
     }

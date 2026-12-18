@@ -7,14 +7,11 @@ package org.fcitx.fcitx5.android.input.dialog
 import android.app.AlertDialog
 import android.content.Context
 import android.view.ViewGroup
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.input.FcitxInputMethodService
 import org.fcitx.fcitx5.android.utils.AppUtil
 import splitties.dimensions.dp
-import splitties.resources.styledDrawable
 import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.wrapContent
 import splitties.views.dsl.recyclerview.recyclerView
@@ -28,31 +25,27 @@ object InputMethodPickerDialog {
         context: Context
     ): AlertDialog {
         val entries = InputMethodData.resolve(fcitx, service)
-        val enabledIM = fcitx.inputMethodEntryCached.uniqueName
-        val enabledIndex = entries.indexOfFirst { it.uniqueName == enabledIM }
-        val dividerIndex = entries.indexOfFirst { it.ime }
+        val enabledIM = fcitx.currentIme().uniqueName
+        val active = entries.indexOfFirst { it.uniqueName == enabledIM }
         lateinit var dialog: AlertDialog
         dialog = AlertDialog.Builder(context)
-            .setTitle(R.string.choose_input_method)
+            .setTitle(R.string.keyboard_switch_title)
             .setView(context.recyclerView {
                 layoutParams = ViewGroup.LayoutParams(matchParent, wrapContent)
-                // add some padding because AlertDialog's `titleDividerNoCustom` won't show up...
-                // but why?
-                // https://android.googlesource.com/platform/frameworks/base.git/+/refs/tags/android-11.0.0_r48/core/res/res/layout/alert_dialog_title_material.xml#58
-                topPadding = dp(8) // android.R.dimen.dialog_title_divider_material
+                topPadding = dp(8)
                 layoutManager = verticalLayoutManager()
-                adapter = InputMethodListAdapter(entries, enabledIndex) {
-                    val (uniqueName, _, ime) = it
-                    if (ime) service.switchInputMethod(uniqueName)
-                    else service.lifecycleScope.launch { fcitx.activateIme(uniqueName) }
+                adapter = InputMethodListAdapter(entries, active) { entry ->
+                    if (!dialog.isShowing) return@InputMethodListAdapter
                     dialog.dismiss()
-                }
-                styledDrawable(android.R.attr.dividerHorizontal)?.let {
-                    addItemDecoration(SingleDividerDecoration(it, dividerIndex))
+                    service.pickKeyboard(entry.uniqueName, entry.enabled)
                 }
             })
-            .setNeutralButton(R.string.input_methods) { _, _ ->
+            .setNeutralButton(R.string.keyboard_switch_manage) { _, _ ->
                 AppUtil.launchMainToInputMethodList(context)
+            }
+            .setPositiveButton(R.string.keyboard_switch_other) { current, _ ->
+                current.dismiss()
+                service.openSystemPicker()
             }
             .create()
         return dialog

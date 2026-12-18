@@ -108,7 +108,12 @@ public:
             } else {
                 total = list->size();
                 for (int i = 0; i < total; i++) {
-                    candidates.emplace_back(candidateEntity(list->candidate(i)));
+                    try {
+                        candidates.emplace_back(candidateEntity(list->candidate(i)));
+                    } catch (const std::invalid_argument &) {
+                        total = static_cast<int>(candidates.size());
+                        break;
+                    }
                 }
             }
         }
@@ -134,7 +139,11 @@ public:
         std::vector<CandidateEntity> candidates;
         candidates.reserve(size);
         for (int i = 0; i < size; i++) {
-            candidates.emplace_back(candidateEntityWithLabel(list->label(i), list->candidate(i)));
+            try {
+                candidates.emplace_back(pageCandidate(*list, i));
+            } catch (const std::invalid_argument &) {
+                break;
+            }
         }
         PagedCandidateEntity paged(candidates, cursorIndex, layoutHint, hasPrev, hasNext);
         frontend_->updatePagedCandidate(paged);
@@ -192,7 +201,11 @@ public:
             } else {
                 const int end = std::min(list->size(), last);
                 for (int i = offset; i < end; i++) {
-                    candidates.emplace_back(candidateEntityWithLabel(list->label(i), list->candidate(i)));
+                    try {
+                        candidates.emplace_back(pageCandidate(*list, i));
+                    } catch (const std::invalid_argument &) {
+                        break;
+                    }
                 }
             }
         }
@@ -297,6 +310,17 @@ private:
     CandidateEntity candidateEntity(const CandidateWord &candidate) {
         return CandidateEntity("", filterString(candidate.text()),
                                filterString(candidate.comment()), candidate.spaceBetweenComment());
+    }
+
+    CandidateEntity pageCandidate(const CandidateList &list, int index) {
+        const auto &word = list.candidate(index);
+        // A page may have more words than selection keys. Keep the index
+        // and word even when the engine does not supply a numbered label.
+        try {
+            return candidateEntityWithLabel(list.label(index), word);
+        } catch (const std::invalid_argument &) {
+            return candidateEntity(word);
+        }
     }
 
     CandidateEntity candidateEntityWithLabel(const Text &label, const CandidateWord &candidate) {

@@ -191,6 +191,15 @@ sealed class SettingsRoute : Parcelable {
     data object RimeImport : SettingsRoute()
 
     @Serializable
+    data object QuickStart : SettingsRoute()
+
+    @Serializable
+    data object VoiceGuide : SettingsRoute()
+
+    @Serializable
+    data object NineKeyDouble : SettingsRoute()
+
+    @Serializable
     data object KeyboardLayoutEditor : SettingsRoute()
 
     @Serializable
@@ -277,7 +286,16 @@ sealed class SettingsRoute : Parcelable {
                 label = ctx.getString(R.string.custom_shuangpin_title)
             }
             fragment<RimeImportFragment, RimeImport> {
-                label = ctx.getString(R.string.rime_import_title)
+                label = ctx.getString(R.string.import_center)
+            }
+            fragment<QuickStartFragment, QuickStart> {
+                label = ctx.getString(R.string.keyboard_hub)
+            }
+            fragment<VoiceGuideFragment, VoiceGuide> {
+                label = ctx.getString(R.string.voice_hub)
+            }
+            fragment<NineKeyDoubleFragment, NineKeyDouble> {
+                label = ctx.getString(R.string.t9_double_title)
             }
             fragment<KeyboardLayoutEditorFragment, KeyboardLayoutEditor> {
                 label = ctx.getString(R.string.layout_editor_title)

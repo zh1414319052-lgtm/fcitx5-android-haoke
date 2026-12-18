@@ -42,11 +42,10 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
         val bkgColor =
             if (!keyBorder && theme is Theme.Builtin) theme.barColor else theme.backgroundColor
         PreeditUi(context, theme, setupTextView = {
-            backgroundColor = bkgColor
+            // Keep the composition legible over the editor, even over a busy app or skin.
+            backgroundColor = androidx.core.graphics.ColorUtils.setAlphaComponent(bkgColor, 255)
             horizontalPadding = dp(8)
         }).apply {
-            // TODO make it customizable
-            root.alpha = 0.8f
             root.visibility = View.INVISIBLE
         }
     }

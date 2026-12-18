@@ -50,6 +50,8 @@ object DeviceInfo {
         appendLine("--------- Build Info")
         appendLine("Build Type: ${BuildConfig.BUILD_TYPE}")
         appendLine("Build Time: ${iso8601UTCDateTime(BuildConfig.BUILD_TIME)}")
-        appendLine("Build Git Hash: ${BuildConfig.BUILD_GIT_HASH}")
+        appendLine("Upstream baseline: ${Const.upstreamCommit}")
+        appendLine("Source: ${Const.sourceUrl(BuildConfig.VERSION_NAME, !BuildConfig.DEBUG)}")
+        appendLine("Build Git HEAD: ${BuildConfig.BUILD_GIT_HASH}")
     }
 }

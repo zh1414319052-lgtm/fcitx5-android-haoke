@@ -69,14 +69,28 @@ class HorizontalCandidateComponent :
     private var lastCandidateEvent: FcitxEvent.CandidateListEvent.Data? = null
     private var lastAppliedInlineEnglish: List<String> = emptyList()
 
+    private var corrections = emptyList<String>()
+    fun updateCorrections(suggestions: List<String>) {
+        if (corrections == suggestions) return
+        corrections = suggestions
+        lastCandidateEvent?.let { data ->
+            if (data.candidates.isNotEmpty() && view.isAttachedToWindow) onCandidateUpdate(data)
+        }
+    }
+
     private fun currentInlineEnglishWords(): List<String> {
+        if (corrections.isNotEmpty() && keyboardPrefs.localCorrections.getValue() &&
+            fcitx.runImmediately { inputMethodEntryCached.uniqueName } in setOf("pinyin", "shuangpin")) return corrections
         if (!nineKeyEnglishCandidates) return emptyList()
         val nineKeyActive = isNineKeyIme ||
             fcitx.runImmediately { inputMethodEntryCached.uniqueName } == AutoLayoutPolicy.IME_NINE_KEY_PINYIN
         if (!nineKeyActive || lastNineKeyRawPreedit.isEmpty()) return emptyList()
         val state = T9PinyinCatalog.parseNineKeyPreedit(lastNineKeyRawPreedit)
         if (state.lockedSyllables.isNotEmpty() || state.unlockedDigits.length < 2) return emptyList()
-        return NineKeyEnglishCatalog.matchDigits(state.unlockedDigits, limit = 2)
+        // Exact matches stay available in the top row. Prefix completions remain in the sidebar.
+        return NineKeyEnglishCatalog.matchDigits(state.unlockedDigits, limit = 4)
+            .filter { NineKeyEnglishCatalog.digitsForWord(it) == state.unlockedDigits }
+            .distinctBy { it.lowercase() }.take(1)
     }
 
     private fun configuredItemMinWidthPx(): Int {
@@ -200,6 +214,7 @@ class HorizontalCandidateComponent :
                 if (slot?.directEnglish != null) {
                     val word = slot.directEnglish
                     holder.itemView.setOnClickListener {
+                        inputView.offline.nativeCleared()
                         service.postFcitxJob {
                             reset()
                             service.lifecycleScope.launch { service.commitText(word) }
@@ -208,7 +223,11 @@ class HorizontalCandidateComponent :
                     holder.itemView.setOnLongClickListener(null)
                 } else {
                     holder.itemView.setOnClickListener {
-                        fcitx.launchOnReady { it.select(holder.idx) }
+                        val originalIndex = holder.idx
+                        if (originalIndex >= 0) {
+                            inputView.offline.nativeCleared()
+                            fcitx.launchOnReady { it.select(originalIndex) }
+                        }
                     }
                     holder.itemView.setOnLongClickListener {
                         inputView.showCandidateActionMenu(holder.idx, holder.candidate.text, holder.ui.root)
@@ -388,7 +407,7 @@ class HorizontalCandidateComponent :
                     }
                 }
             }
-            adapter.updateCandidates(candidates, total, inlineEnglish)
+            adapter.updateCandidates(candidates, total, inlineEnglish, pinyinSupplement = corrections.isNotEmpty())
             view.scrollToPosition(0)
             if (displayCount == 0) {
                 pendingFirstScreenRefresh = false
@@ -416,7 +435,7 @@ class HorizontalCandidateComponent :
                 secondLayoutPassNeeded = false
             }
         }
-        adapter.updateCandidates(candidates, total, inlineEnglish)
+        adapter.updateCandidates(candidates, total, inlineEnglish, pinyinSupplement = corrections.isNotEmpty())
         // not sure why empty candidates won't trigger `FlexboxLayoutManager#onLayoutCompleted()`
         if (displayCount == 0) {
             refreshExpanded(0)

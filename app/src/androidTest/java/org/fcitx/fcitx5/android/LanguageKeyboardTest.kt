@@ -79,7 +79,34 @@ class LanguageKeyboardTest {
         instrumentation.uiAutomation.serviceInfo = instrumentation.uiAutomation.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
-        delay(1500)
+        // Instrumentation restarts this same application's input service. Wait for
+        // the synthetic editor to be served instead of racing service startup.
+        withTimeout(20_000) {
+            val manager = activity.getSystemService(InputMethodManager::class.java)
+            while (true) {
+                var bound: org.fcitx.fcitx5.android.input.InputView? = null
+                instrumentation.runOnMainSync {
+                    editor.requestFocus()
+                    if (manager.isActive(editor) && editor.hasWindowFocus()) {
+                        bound = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { window ->
+                            val space = window.findViewById<View>(R.id.button_space)?.takeIf { it.isShown }
+                            generateSequence(space) { it.parent as? View }
+                                .filterIsInstance<org.fcitx.fcitx5.android.input.InputView>().firstOrNull()
+                        }
+                    }
+                    if (bound == null) manager.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
+                }
+                val board = bound
+                if (board != null) {
+                    // A visible view is not enough. Serialize after the service restores its
+                    // initial Android subtype and focus, as a real toolbar action would.
+                    board.service.postFcitxJob { }.join()
+                    instrumentation.waitForIdleSync()
+                    break
+                }
+                delay(300)
+            }
+        }
     }
 
     @After fun stop() {
@@ -301,7 +328,7 @@ class LanguageKeyboardTest {
         assertTrue("English editor: ${content()}", content().contains("hello"))
 
         activate("hangul", "ㅂ")
-        tap("?123")
+        tap(if (AppPrefs.getInstance().keyboard.fixedSwitch.getValue()) "123" else "?123")
         tap("ABC")
         waitKey("ㅂ")
         // A hide/show cycle must restore the current native alphabet.
@@ -329,7 +356,12 @@ class LanguageKeyboardTest {
             assertTrue(method.displayName in setOf("九宫格拼音", "9-key Pinyin"))
             setEnabledIme(arrayOf("haoke-pinyin-t9", "keyboard-us", "hangul", "anthy",
                 "chewing", "sayura", "pinyin", "rime"))
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                org.fcitx.fcitx5.android.core.SubtypeManager.syncWith(enabledIme())
+            }
         }
+        val numberToggle = if (AppPrefs.getInstance().keyboard.fixedSwitch.getValue()) "123" else "?123"
+        val split = "1 " + context.getString(R.string.nine_key_split)
         activate("haoke-pinyin-t9", "6 MNO")
         assertNull(find(text = "q"))
         delay(500) // Wait for the synthetic editor's restartInput and window transition.
@@ -342,7 +374,7 @@ class LanguageKeyboardTest {
         })
         selectCandidate("你好", "你好")
 
-        clickKeyboardControl("?123")
+        clickKeyboardControl(numberToggle)
         clickKeyboardControl("1")
         assertEquals("你好1", content())
         clickKeyboardControl("ABC")
@@ -352,11 +384,11 @@ class LanguageKeyboardTest {
         waitKey("6 MNO")
 
         for (key in listOf("9 WXYZ", "4 GHI", "6 MNO", "6 MNO", "4 GHI",
-            "1 ’", "4 GHI", "8 TUV", "6 MNO")) clickKeyboardControl(key)
+            split, "4 GHI", "8 TUV", "6 MNO")) clickKeyboardControl(key)
         selectCandidate("中国", "你好1中国")
 
         for (key in listOf("6 MNO", "4 GHI", "4 GHI", "2 ABC", "6 MNO")) clickKeyboardControl(key)
-        clickKeyboardControl("?123")
+        clickKeyboardControl(numberToggle)
         clickKeyboardControl("2")
         assertTrue("Numeric panel with composition: ${content()}", content().endsWith("2"))
         clickKeyboardControl("ABC")

@@ -46,6 +46,9 @@ object InputMethodUtil {
 
     fun showPicker() = appContext.inputMethodManager.showInputMethodPicker()
 
+    fun installedVoiceKeyboards(): List<InputMethodInfo> =
+        appContext.inputMethodManager.inputMethodList.filter { it.firstVoiceSubtype() != null }
+
     fun listVoiceInputMethods(): List<Pair<InputMethodInfo, InputMethodSubtype>> {
         return appContext.inputMethodManager.enabledInputMethodList
             .mapNotNull { info ->

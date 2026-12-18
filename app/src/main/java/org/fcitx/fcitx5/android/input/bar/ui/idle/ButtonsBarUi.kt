@@ -18,14 +18,29 @@ import splitties.views.dsl.core.view
 
 class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
 
-    override val root = view(::FlexboxLayout) {
+    private val strip = view(::FlexboxLayout) {
         alignItems = AlignItems.CENTER
         justifyContent = JustifyContent.SPACE_AROUND
     }
 
+    private val scroller = android.widget.HorizontalScrollView(ctx).apply {
+        isFillViewport = true
+        isHorizontalScrollBarEnabled = false
+        addView(strip, android.widget.FrameLayout.LayoutParams(-2, -1))
+    }
+
     private fun toolButton(@DrawableRes icon: Int) = ToolButton(ctx, icon, theme).also {
         val size = ctx.dp(40)
-        root.addView(it, FlexboxLayout.LayoutParams(size, size))
+        strip.addView(it, FlexboxLayout.LayoutParams(size, -1).apply { flexShrink = 0f })
+    }
+
+    val voiceButton = toolButton(R.drawable.ic_baseline_keyboard_voice_24).apply {
+        contentDescription = ctx.getString(R.string.voice_hub)
+        visibility = android.view.View.GONE
+    }
+
+    val floatButton = toolButton(R.drawable.ic_keyboard_float).apply {
+        contentDescription = ctx.getString(R.string.float_mode)
     }
 
     val undoButton = toolButton(R.drawable.ic_baseline_undo_24).apply {
@@ -62,8 +77,14 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
         visibility = android.view.View.GONE
     }
 
-    val moreButton = toolButton(R.drawable.ic_baseline_more_horiz_24).apply {
+    val moreButton = ToolButton(ctx, R.drawable.ic_baseline_more_horiz_24, theme).apply {
         contentDescription = ctx.getString(R.string.status_area)
+    }
+
+    // Keep the menu reachable even when a compact or floating board must scroll its tools.
+    override val root = android.widget.LinearLayout(ctx).apply {
+        addView(scroller, android.widget.LinearLayout.LayoutParams(0, -1, 1f))
+        addView(moreButton, android.widget.LinearLayout.LayoutParams(ctx.dp(40), -1))
     }
 
 }

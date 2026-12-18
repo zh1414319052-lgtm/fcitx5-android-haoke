@@ -10,6 +10,7 @@ import androidx.lifecycle.Lifecycle
 import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.core.SubtypeManager
 import org.fcitx.fcitx5.android.daemon.launchOnReady
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.ui.common.BaseDynamicListUi
 import org.fcitx.fcitx5.android.ui.common.DynamicListUi
 import org.fcitx.fcitx5.android.ui.common.OnItemChangedListener
@@ -24,7 +25,10 @@ class InputMethodListFragment : ProgressFragment(), OnItemChangedListener<InputM
     private fun updateIMState() {
         if (isInitialized) {
             fcitx.launchOnReady { f ->
-                f.setEnabledIme(ui.entries.map { it.uniqueName }.toTypedArray())
+                val methods = ui.entries.map { it.uniqueName }
+                f.setEnabledIme(methods.toTypedArray())
+                val stored = AppPrefs.getInstance().internal.selectedKeyboard
+                if (stored.getValue().isNotEmpty() && stored.getValue() !in methods) stored.setValue("")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     SubtypeManager.syncWith(f.enabledIme())
                 }

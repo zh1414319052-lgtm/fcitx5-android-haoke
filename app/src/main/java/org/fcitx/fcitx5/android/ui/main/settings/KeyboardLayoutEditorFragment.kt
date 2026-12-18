@@ -2,7 +2,6 @@
 package org.fcitx.fcitx5.android.ui.main.settings
 
 import android.app.AlertDialog
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -15,7 +14,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
-import android.widget.Switch
+import androidx.appcompat.widget.SwitchCompat
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +29,11 @@ import org.fcitx.fcitx5.android.data.keyboard.CustomKeyOverride
 import org.fcitx.fcitx5.android.data.keyboard.CustomKeyboardLayoutManager
 import org.fcitx.fcitx5.android.data.keyboard.CustomKeyboardProfile
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.ThemePrefs
+import org.fcitx.fcitx5.android.input.AutoScaleTextView
+import org.fcitx.fcitx5.android.input.keyboard.keyLegends
+import org.fcitx.fcitx5.android.input.keyboard.placeHintInCorner
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef
 import org.fcitx.fcitx5.android.input.keyboard.TextKeyboard
 import org.fcitx.fcitx5.android.ui.common.SettingsUi
@@ -43,7 +47,7 @@ class KeyboardLayoutEditorFragment : Fragment() {
     private var editingSplit = false
     private var profile: CustomKeyboardProfile = CustomKeyboardProfile()
 
-    private lateinit var enableSwitch: Switch
+    private lateinit var enableSwitch: SwitchCompat
     private lateinit var standardTabBtn: Button
     private lateinit var splitTabBtn: Button
     private lateinit var gridContainer: LinearLayout
@@ -126,7 +130,7 @@ class KeyboardLayoutEditorFragment : Fragment() {
                     SettingsUi.text(ctx, getString(R.string.layout_editor_enable), 15f),
                     LinearLayout.LayoutParams(0, -2, 1f)
                 )
-                enableSwitch = Switch(ctx).apply {
+                enableSwitch = SwitchCompat(ctx).apply {
                     isChecked = profile.enabled
                     setOnCheckedChangeListener { _, checked ->
                         if (profile.enabled != checked) {
@@ -269,32 +273,46 @@ class KeyboardLayoutEditorFragment : Fragment() {
 
         val baseRows = currentBaseRows()
         val overrides = if (editingSplit) profile.splitOverrides else profile.standardOverrides
-        val displayRows = CustomKeyboardLayoutManager.applyOverrides(
+        val customized = CustomKeyboardLayoutManager.applyOverrides(
             baseRows,
             isSplit = editingSplit,
             profile = profile.copy(enabled = true)
         )
 
+        val keyboard = AppPrefs.getInstance().keyboard
+        val displayRows = when {
+            !keyboard.fixedSwitch.getValue() -> customized
+            editingSplit -> TextKeyboard.withSplitSwitches(
+                customized, keyboard.splitCommaPeriodBottom.getValue(), keyboard.tabletSplitWidthMode.getValue()
+            )
+            else -> TextKeyboard.withStandardSwitches(customized, keyboard.bottomRowLayoutPreset.getValue())
+        }
         val primaryColor = SettingsUi.color(ctx, R.color.ui_primary)
         val lineColor = SettingsUi.color(ctx, R.color.ui_line)
         val softColor = SettingsUi.color(ctx, R.color.ui_soft)
         val surfaceColor = SettingsUi.color(ctx, R.color.ui_background)
 
+        val position = ThemeManager.prefs.punctuationPosition.getValue()
+        val hints = AppPrefs.getInstance().keyboard.showKeyAltSymbols.getValue() &&
+            position != ThemePrefs.PunctuationPosition.None
         displayRows.forEachIndexed { rIdx, row ->
             val rowLayout = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            row.forEachIndexed { cIdx, def ->
-                val baseDef = baseRows[rIdx][cIdx]
-                val keyId = CustomKeyboardLayoutManager.keySlotId(rIdx, cIdx)
-                val editable = CustomKeyboardLayoutManager.isEditableKey(baseDef)
-                val isModified = keyId in overrides
+            row.forEach cell@{ def ->
+                // The fixed bottom row reuses the editable key instances in their new
+                // positions. Resolve them to the saved, pre-reorder slot for editing.
+                val original = customized[rIdx].indexOfFirst { it === def }
+                val baseDef = baseRows[rIdx].getOrNull(original) ?: def
+                val keyId = CustomKeyboardLayoutManager.keySlotId(rIdx, original)
+                val editable = original >= 0 && CustomKeyboardLayoutManager.isEditableKey(baseDef)
+                val isModified = editable && keyId in overrides
                 val weight = def.appearance.percentWidth.takeIf { it > 0f } ?: 0.25f
 
                 if (def.appearance is KeyDef.Appearance.Spacer) {
                     rowLayout.addView(View(ctx), LinearLayout.LayoutParams(0, dp(42), weight))
-                    return@forEachIndexed
+                    return@cell
                 }
 
                 val labelText = when (val app = def.appearance) {
@@ -312,37 +330,31 @@ class KeyboardLayoutEditorFragment : Fragment() {
                 val altText = (def.appearance as? KeyDef.Appearance.AltText)?.altText.orEmpty()
                 val bottomAltText = (def.appearance as? KeyDef.Appearance.AltText)?.bottomAltText.orEmpty()
 
-                val cell = LinearLayout(ctx).apply {
-                    orientation = LinearLayout.VERTICAL
+                fun label(value: String, main: Boolean, color: Int) = AutoScaleTextView(ctx).apply {
+                    includeFontPadding = false
+                    text = value
+                    textSize = if (!main) 9.5f else if (value.length > 2) 12f else 17f
                     gravity = Gravity.CENTER
-                    setPadding(dp(1), dp(2), dp(1), dp(2))
+                    setTypeface(typeface, if (isModified) Typeface.BOLD else Typeface.NORMAL)
+                    setTextColor(color)
+                    legend = if (main && def.appearance is KeyDef.Appearance.AltText) AutoScaleTextView.Legend.Letter
+                        else AutoScaleTextView.Legend.Symbol
+                    setPadding(0, 0, 0, 0)
+                }
+                val cell = keyLegends(
+                    ctx,
+                    label(labelText, true, if (isModified) primaryColor else SettingsUi.color(ctx, R.color.ui_text)),
+                    altText.takeIf { hints && it.isNotBlank() }?.let {
+                        label(it, false, if (isModified) primaryColor else SettingsUi.color(ctx, R.color.ui_muted))
+                    },
+                    bottomAltText.takeIf { hints && it.isNotBlank() }?.let { label(it, false, primaryColor) },
+                    useCorner = { placeHintInCorner(bottomAltText.isNotEmpty(), position, resources.configuration.orientation) },
+                    marginX = { dp(1) }, marginY = { dp(3) }
+                ).apply {
                     background = GradientDrawable().apply {
                         cornerRadius = dp(6).toFloat()
                         setColor(if (editable) surfaceColor else softColor)
                         setStroke(dp(if (isModified) 2 else 1), if (isModified) primaryColor else lineColor)
-                    }
-                    if (altText.isNotEmpty()) {
-                        addView(TextView(ctx).apply {
-                            text = altText
-                            textSize = 8.5f
-                            gravity = Gravity.CENTER
-                            setTextColor(if (isModified) primaryColor else Color.GRAY)
-                        })
-                    }
-                    addView(TextView(ctx).apply {
-                        text = labelText
-                        textSize = if (labelText.length > 2) 10f else 12.5f
-                        gravity = Gravity.CENTER
-                        setTypeface(typeface, if (isModified) Typeface.BOLD else Typeface.NORMAL)
-                        setTextColor(if (isModified) primaryColor else SettingsUi.color(ctx, R.color.ui_text))
-                    })
-                    if (bottomAltText.isNotEmpty()) {
-                        addView(TextView(ctx).apply {
-                            text = bottomAltText
-                            textSize = 8.5f
-                            gravity = Gravity.CENTER
-                            setTextColor(primaryColor)
-                        })
                     }
                     alpha = if (editable) 1f else 0.65f
                     if (editable) {

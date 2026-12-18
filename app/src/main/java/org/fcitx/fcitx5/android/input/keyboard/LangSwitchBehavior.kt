@@ -8,6 +8,7 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
 
 enum class LangSwitchBehavior(override val stringRes: Int) : ManagedPreferenceEnum {
+    ChineseEnglish(R.string.keyboard_switch_pair),
     Enumerate(R.string.space_behavior_enumerate),
     ToggleActivate(R.string.space_behavior_activate),
     NextInputMethodApp(R.string.lang_switch_behavior_next_ime_app);

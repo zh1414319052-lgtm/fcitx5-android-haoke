@@ -22,13 +22,9 @@ import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.data.InputFeedbacks
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
-import org.fcitx.fcitx5.android.data.theme.ThemeManager
-import org.fcitx.fcitx5.android.data.theme.ThemePrefs
 import org.fcitx.fcitx5.android.utils.item
-import org.fcitx.fcitx5.android.utils.navbarFrameHeight
 import splitties.resources.styledColor
 import splitties.views.dsl.core.withTheme
-import kotlin.math.max
 
 abstract class BaseInputView(
     val service: FcitxInputMethodService,
@@ -105,48 +101,20 @@ abstract class BaseInputView(
         }
     }
 
-    private val navbarBackground by ThemeManager.prefs.navbarBackground
-    private val keyboardFlushBottom by AppPrefs.getInstance().keyboard.keyboardFlushBottom
+    protected val keyboardFlushBottom by AppPrefs.getInstance().keyboard.keyboardFlushBottom
+    protected val ignoreSystemWindowInsets by AppPrefs.getInstance().advanced.ignoreSystemWindowInsets
 
     protected fun getNavBarBottomInset(windowInsets: WindowInsets): Int {
-        if (keyboardFlushBottom) {
-            return 0
-        }
-        if (navbarBackground != ThemePrefs.NavbarBackground.Full) {
-            return 0
-        }
-        val insets = WindowInsetsCompat.toWindowInsetsCompat(windowInsets)
-        // Prefer exact navigation bar inset when reported; avoid inflating keyboard height
-        // with taller mandatorySystemGestures regions on gesture-navigation phones.
-        val navBarsBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-        if (navBarsBottom > 0) {
-            return navBarsBottom
-        }
-        // Fallback when navigation bar inset is missing (e.g. LineageOS 21+ gesture navigation)
-        val mandatoryBottom = insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom
-        if (mandatoryBottom > 0) {
-            return mandatoryBottom
-        }
-        val gesturesBottom = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom
-        return if (gesturesBottom > 0) {
-            max(gesturesBottom, context.navbarFrameHeight())
-        } else {
-            0
-        }
+        if (ignoreSystemWindowInsets) return 0
+        return WindowInsetsCompat.toWindowInsetsCompat(windowInsets).keyboardBottom(
+            keyboardFlushBottom, imeButtonStripHeight()
+        )
     }
-
-    private val ignoreSystemWindowInsets by AppPrefs.getInstance().advanced.ignoreSystemWindowInsets
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (ignoreSystemWindowInsets || keyboardFlushBottom) {
-            // suppress view's own onApplyWindowInsets
-            setOnApplyWindowInsetsListener { _, insets -> insets }
-        } else {
-            // on API 35+, we must call requestApplyInsets() manually after replacing views,
-            // otherwise View#onApplyWindowInsets won't be called. ¯\_(ツ)_/¯
-            requestApplyInsets()
-        }
+        // A replacement input view does not always receive the current IME bar automatically.
+        requestApplyInsets()
     }
 
     override fun onDetachedFromWindow() {

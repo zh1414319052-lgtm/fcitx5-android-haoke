@@ -1,5 +1,5 @@
 diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
-index cdaaa3d..3046f49 100644
+index cdaaa3d..238f914 100644
 --- a/src/rimeengine.cpp
 +++ b/src/rimeengine.cpp
 @@ -24,6 +24,7 @@
@@ -27,7 +27,7 @@ index cdaaa3d..3046f49 100644
  #include <utility>
  #include <vector>
  
-@@ -175,9 +179,69 @@ private:
+@@ -175,9 +179,69 @@
  
  bool RimeEngine::firstRun_ = true;
  
@@ -97,7 +97,7 @@ index cdaaa3d..3046f49 100644
        sessionPool_(this, getSharedStatePolicy()) {
      if constexpr (isAndroid() || isApple()) {
          const auto &sp = StandardPaths::global();
-@@ -190,9 +254,13 @@ RimeEngine::RimeEngine(Instance *instance)
+@@ -190,9 +254,13 @@
      } else {
          sharedDataDir_ = RIME_DATA_DIR;
      }
@@ -111,7 +111,7 @@ index cdaaa3d..3046f49 100644
      imAction_->setMenu(&schemaMenu_);
      eventDispatcher_.attach(&instance_->eventLoop());
      separatorAction_.setSeparator(true);
-@@ -235,6 +303,7 @@ RimeEngine::RimeEngine(Instance *instance)
+@@ -235,6 +303,7 @@
  }
  
  RimeEngine::~RimeEngine() {
@@ -119,7 +119,7 @@ index cdaaa3d..3046f49 100644
      factory_.unregister();
      try {
          api_->finalize();
-@@ -245,6 +314,7 @@ RimeEngine::~RimeEngine() {
+@@ -245,6 +314,7 @@
  
  void RimeEngine::rimeStart(bool fullcheck) {
      RIME_DEBUG() << "Rime Start (fullcheck: " << fullcheck << ")";
@@ -127,11 +127,14 @@ index cdaaa3d..3046f49 100644
  
      auto userDir =
          StandardPaths::global().userDirectory(StandardPathsType::PkgData) /
-@@ -302,6 +372,142 @@ void RimeEngine::rimeStart(bool fullcheck) {
+@@ -302,6 +372,145 @@
      }
  }
  
 +bool RimeEngine::prepareNineKeySchema() {
++    if (api_->is_maintenance_mode()) {
++        return false;
++    }
 +    if (!nineKeySchemaReady_) {
 +        const auto path = sharedDataDir_ + "/haoke_pinyin_t9.schema.yaml";
 +        nineKeySchemaReady_ = api_->deploy_schema(path.c_str());
@@ -270,7 +273,134 @@ index cdaaa3d..3046f49 100644
  void RimeEngine::updateAppOptions() {
      appOptions_.clear();
      RimeConfig config = {nullptr};
-@@ -340,6 +546,8 @@ void RimeEngine::updateConfig() {
+@@ -315,12 +524,125 @@
+
+ void RimeEngine::reloadConfig() {
+     readAsIni(config_, "conf/rime.conf");
++    readAsIni(importSelection_, "conf/haoke-rime-selection.conf");
+     updateConfig();
++}
++
++const Configuration *RimeEngine::getSubConfig(const std::string &path) const {
++    if (path != "haoke-schema") {
++        return nullptr;
++    }
++    std::string current;
++    if (!api_->is_maintenance_mode()) {
++        instance_->inputContextManager().foreachFocused([&](InputContext *ic) {
++            if (instance_->inputMethod(ic) == "rime") {
++                auto *s = const_cast<RimeEngine *>(this)->state(ic, false);
++                if (s) {
++                    current = s->currentSchema();
++                }
++            }
++            return true;
++        });
++    }
++    importResult_.current.setValue(current);
++    return &importResult_;
+ }
+
+ void RimeEngine::setSubConfig(const std::string &path,
+                               const RawConfig & /*unused*/) {
+-    if (path == "deploy") {
++    if (path == "haoke-prepare-nine") {
++        // The wizard can show progress while Rime is building on first run.
++        // Never start a second deployment while the maintenance thread is busy.
++        if (api_->is_maintenance_mode()) {
++            importResult_.nineKey.setValue(std::string("busy"));
++            return;
++        }
++        try {
++            importResult_.nineKey.setValue(std::string(
++                prepareNineKeySchema() ? "ready" : "failed"));
++        } catch (const std::exception &err) {
++            RIME_ERROR() << err.what();
++            importResult_.nineKey.setValue(std::string("failed"));
++        }
++        return;
++    }
++    if (path.rfind("haoke-build/", 0) == 0 ||
++        path.rfind("haoke-select/", 0) == 0) {
++        const bool choose = path.rfind("haoke-select/", 0) == 0;
++        const auto id = path.substr(path.find('/') + 1);
++        importResult_.schema.setValue(id);
++        importResult_.outcome.setValue(std::string("invalid"));
++        if (id.empty() || id.size() > 96 || id[0] == '.' ||
++            id.find("..") != std::string::npos ||
++            id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") != std::string::npos ||
++            id == "haoke_pinyin_t9") {
++            return;
++        }
++        if (api_->is_maintenance_mode()) {
++            importResult_.outcome.setValue(std::string("busy"));
++            return;
++        }
++        const auto source = StandardPaths::global().userDirectory(StandardPathsType::PkgData) /
++                            "rime" / (id + ".schema.yaml");
++        std::error_code ec;
++        if (!std::filesystem::is_regular_file(source, ec)) {
++            return;
++        }
++        importResult_.outcome.setValue(std::string("failed"));
++        try {
++            // Build exactly the schema the user chose. Do not rewrite default.custom.yaml,
++            // clear unrelated cached deployments or replace any .userdb directories.
++            if (!api_->deploy_schema(source.c_str())) {
++                return;
++            }
++            RimeConfig config{};
++            if (!api_->schema_open(id.c_str(), &config)) {
++                return;
++            }
++            const auto *compiled = api_->config_get_cstring(&config, "schema/schema_id");
++            const bool valid = compiled && id == compiled;
++            api_->config_close(&config);
++            if (!valid) {
++                return;
++            }
++            importResult_.outcome.setValue(std::string("built"));
++            if (!choose) {
++                return;
++            }
++            // Require an actual usable session before saving the selection.
++            auto trial = api_->create_session();
++            if (!trial) {
++                return;
++            }
++            char selected[128] = {};
++            const bool found = api_->select_schema(trial, id.c_str()) &&
++                api_->get_current_schema(trial, selected, sizeof(selected)) && id == selected;
++            api_->destroy_session(trial);
++            if (!found) {
++                return;
++            }
++            HaokeSchemaSelection requested;
++            requested.selected.setValue(id);
++            if (!safeSaveAsIni(requested, "conf/haoke-rime-selection.conf")) {
++                return;
++            }
++            importSelection_.selected.setValue(id);
++            instance_->inputContextManager().foreachFocused([&](InputContext *ic) {
++                if (instance_->inputMethod(ic) == "rime") {
++                    if (auto *st = state(ic, false)) {
++                        st->selectSchema(id);
++                        refreshStatusArea(*ic);
++                    }
++                }
++                return true;
++            });
++            importResult_.outcome.setValue(std::string("selected"));
++        } catch (const std::exception &err) {
++            RIME_ERROR() << err.what();
++        }
++    } else if (path == "deploy") {
++        importResult_.schema.setValue(std::string{});
++        importResult_.outcome.setValue(std::string("deploying"));
+         deploy();
+     } else if (path == "sync") {
+         sync(/*userTriggered=*/true);
+@@ -340,6 +662,8 @@
  
      rimeStart(false);
      instance_->inputContextManager().registerProperty("rimeState", &factory_);
@@ -279,11 +409,27 @@ index cdaaa3d..3046f49 100644
      updateSchemaMenu();
      refreshSessionPoolPolicy();
  
-@@ -411,20 +619,28 @@ void RimeEngine::updateStatusArea(RimeSessionId session) {
+@@ -411,20 +735,51 @@
          });
  }
  
 -void RimeEngine::activate(const InputMethodEntry & /*entry*/,
++std::string RimeEngine::importedSchema() const {
++    const auto &id = importSelection_.selected.value();
++    if (id.empty() || id.size() > 96 || id[0] == '.' ||
++        id.find("..") != std::string::npos || id == "haoke_pinyin_t9" ||
++        id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") != std::string::npos) {
++        return {};
++    }
++    const auto dir = StandardPaths::global().userDirectory(StandardPathsType::PkgData) / "rime";
++    std::error_code ec;
++    if (std::filesystem::is_regular_file(dir / (id + ".schema.yaml"), ec) &&
++        std::filesystem::is_regular_file(dir / "build" / (id + ".schema.yaml"), ec)) {
++        return id;
++    }
++    return {};
++}
++
 +void RimeEngine::activate(const InputMethodEntry &entry,
                            InputContextEvent &event) {
      auto *ic = event.inputContext();
@@ -299,6 +445,13 @@ index cdaaa3d..3046f49 100644
 +    }
 +    if (auto *state = this->state(ic, nineKey)) {
          state->activate();
++        if (!nineKey && !api_->is_maintenance_mode()) {
++            const auto id = importedSchema();
++            if (!id.empty() && state->currentSchema() != id) {
++                state->selectSchema(id);
++                refreshStatusArea(*ic);
++            }
++        }
      }
  }
  
@@ -313,7 +466,7 @@ index cdaaa3d..3046f49 100644
          switch (*config_.switchInputMethodBehavior) {
          case SwitchInputMethodBehavior::Clear:
              break;
-@@ -443,11 +659,11 @@ void RimeEngine::deactivate(const InputMethodEntry &entry,
+@@ -443,11 +798,11 @@
  }
  
  void RimeEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
@@ -327,7 +480,7 @@ index cdaaa3d..3046f49 100644
          if (event.key().checkKeyList(*config_.deploy)) {
              deploy();
              event.filterAndAccept();
-@@ -459,16 +675,30 @@ void RimeEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
+@@ -459,16 +814,30 @@
              return;
          }
      }
@@ -361,7 +514,18 @@ index cdaaa3d..3046f49 100644
      state->clear();
      instance_->resetCompose(inputContext);
      inputContext->inputPanel().reset();
-@@ -566,35 +796,49 @@ void RimeEngine::notify(RimeSessionId session, const std::string &messageType,
+@@ -520,6 +889,10 @@
+     const int timeout = 3000;
+     bool blockMessage = false;
+     if (messageType == "deploy") {
++        if (importResult_.outcome.value() == "deploying" &&
++            (messageValue == "success" || messageValue == "failure")) {
++            importResult_.outcome.setValue(messageValue);
++        }
+         tipId = "fcitx-rime-deploy";
+         icon = "fcitx_rime_deploy";
+         if (messageValue == "start") {
+@@ -566,35 +939,49 @@
  }
  
  RimeState *RimeEngine::state(InputContext *ic) {
@@ -375,10 +539,12 @@ index cdaaa3d..3046f49 100644
          return nullptr;
      }
 -    return ic->propertyFor(&factory_);
-+    return ic->propertyFor(&factory);
- }
- 
+-}
+-
 -std::string RimeEngine::subMode(const InputMethodEntry & /*entry*/,
++    return ic->propertyFor(&factory);
++}
++
 +std::string RimeEngine::subMode(const InputMethodEntry &entry,
                                  InputContext &ic) {
 -    if (auto *rimeState = state(&ic)) {
@@ -419,7 +585,7 @@ index cdaaa3d..3046f49 100644
      if (state) {
          state->getStatus([&result](const RimeStatus &status) {
              if (status.is_disabled) {
-@@ -611,12 +855,15 @@ std::string RimeEngine::subModeIconImpl(const InputMethodEntry & /*unused*/,
+@@ -611,10 +998,13 @@
  
  void RimeEngine::releaseAllSession(bool snapshot) {
      instance_->inputContextManager().foreach([&](InputContext *ic) {
@@ -428,30 +594,66 @@ index cdaaa3d..3046f49 100644
              if (snapshot) {
                  state->snapshot();
              }
-             state->release();
-         }
-+        if (auto *state = this->state(ic, true)) {
 +            state->release();
 +        }
++        if (auto *state = this->state(ic, true)) {
+             state->release();
+         }
          return true;
-     });
- }
+@@ -703,6 +1093,10 @@
+             schemaAction.connect<SimpleAction::Activated>(
+                 [this, schemaId](InputContext *ic) {
+                     auto *state = this->state(ic);
++                    if (!importSelection_.selected.value().empty()) {
++                        importSelection_.selected.setValue(std::string{});
++                        safeSaveAsIni(importSelection_, "conf/haoke-rime-selection.conf");
++                    }
+                     state->selectSchema(schemaId);
+                     imAction_->update(ic);
+                 });
 diff --git a/src/rimeengine.h b/src/rimeengine.h
-index a87c78b..cbaf6c5 100644
+index a87c78b..117ef14 100644
 --- a/src/rimeengine.h
 +++ b/src/rimeengine.h
-@@ -153,6 +153,10 @@ public:
+@@ -113,6 +113,17 @@
+     fcitx::Option<fcitx::KeyList> synchronize{
+         this, "Synchronize", _("Synchronize"), {}};);
+
++// Private bridge for Android settings. Only the selected schema is persisted.
++FCITX_CONFIGURATION(
++    HaokeSchemaSelection,
++    Option<std::string> selected{this, "Selected", "Selected", ""};);
++FCITX_CONFIGURATION(
++    HaokeImportResult,
++    Option<std::string> schema{this, "Schema", "Schema", ""};
++    Option<std::string> nineKey{this, "NineKey", "NineKey", "idle"};
++    Option<std::string> current{this, "Current", "Current", ""};
++    Option<std::string> outcome{this, "Outcome", "Outcome", "idle"};);
++
+ class RimeEngine final : public InputMethodEngineV2 {
+ public:
+     RimeEngine(Instance *instance);
+@@ -135,6 +146,7 @@
+         safeSaveAsIni(config_, "conf/rime.conf");
+         updateConfig();
+     }
++    const Configuration *getSubConfig(const std::string &path) const override;
+     void setSubConfig(const std::string &path,
+                       const RawConfig & /*unused*/) override;
+     void updateConfig();
+@@ -153,6 +165,11 @@
      void rimeStart(bool fullcheck);
  
      RimeState *state(InputContext *ic);
 +    bool prepareNineKeySchema();
++    std::string importedSchema() const;
 +    bool nineKeyTraditional() const { return nineKeyTraditional_; }
 +    void toggleNineKeyTraditional(InputContext *ic);
 +    std::vector<std::string> nineKeyPredictions(const std::string &committedText);
      RimeSessionPool &sessionPool() { return sessionPool_; }
  
  #ifndef FCITX_RIME_NO_DBUS
-@@ -182,6 +186,8 @@ private:
+@@ -182,6 +199,8 @@
      void refreshStatusArea(RimeSessionId session);
      void updateStatusArea(RimeSessionId session);
      void refreshSessionPoolPolicy();
@@ -460,11 +662,13 @@ index a87c78b..cbaf6c5 100644
      PropertyPropagatePolicy getSharedStatePolicy();
  
      bool constructed_ = false;
-@@ -195,9 +201,16 @@ private:
+@@ -195,9 +214,18 @@
      uint64_t allowNotificationUntil_ = 0;
      std::string allowNotificationType_;
      FactoryFor<RimeState> factory_;
 +    FactoryFor<RimeState> nineKeyFactory_;
++    HaokeSchemaSelection importSelection_;
++    mutable HaokeImportResult importResult_;
 +    bool nineKeySchemaReady_ = false;
 +    bool nineKeyTraditional_ = false;
 +    bool nineKeyPredictLoaded_ = false;
@@ -478,10 +682,10 @@ index a87c78b..cbaf6c5 100644
      SimpleAction deployAction_;
      SimpleAction syncAction_;
 diff --git a/src/rimestate.cpp b/src/rimestate.cpp
-index 3f71019..e2eaabe 100644
+index 3f71019..fc4db31 100644
 --- a/src/rimestate.cpp
 +++ b/src/rimestate.cpp
-@@ -48,15 +48,139 @@ bool emptyExceptAux(const InputPanel &inputPanel) {
+@@ -48,20 +48,156 @@
             (!inputPanel.candidateList() || inputPanel.candidateList()->empty());
  }
  
@@ -623,7 +827,25 @@ index 3f71019..e2eaabe 100644
          auto [sessionHolder, isNewSession] =
              engine_->sessionPool().requestSession(&ic_);
          session_ = sessionHolder;
-@@ -75,11 +199,140 @@ RimeSessionId RimeState::session(bool requestNewSession) {
+         if (isNewSession) {
+-            restore();
++            // Sync, saving preferences and Rime maintenance can recreate a session
++            // without another activate(). Imported schemas are deliberately not in
++            // the user's default.yaml menu. Restore them here as well.
++            const auto selected = engine_->importedSchema();
++            if (session_ && !selected.empty()) {
++                auto *api = engine_->api();
++                if (!api->is_maintenance_mode()) {
++                    api->select_schema(session_->id(), selected.c_str());
++                    api->set_option(session_->id(), RIME_ASCII_MODE, false);
++                }
++            } else {
++                restore();
++            }
+         } else {
+             savedCurrentSchema_.clear();
+             savedOptions_.clear();
+@@ -75,9 +211,138 @@
  }
  
  void RimeState::clear() {
@@ -633,8 +855,8 @@ index 3f71019..e2eaabe 100644
 +    if (auto session = this->session(!nineKey_)) {
          engine_->api()->clear_composition(session);
      }
- }
- 
++}
++
 +void RimeState::lockNineKeySyllable(InputContext *ic,
 +                                    const std::string &syllable) {
 +    if (!nineKey_ || syllable.empty()) {
@@ -760,12 +982,10 @@ index 3f71019..e2eaabe 100644
 +    updated.append(raw, digitStart, std::string::npos);
 +    api->set_input(session, updated.c_str());
 +    updateUI(ic, false);
-+}
-+
- void RimeState::activate() { maybeSyncProgramNameToSession(); }
+ }
  
- std::string RimeState::subMode() {
-@@ -156,6 +409,34 @@ void RimeState::selectSchema(const std::string &schema) {
+ void RimeState::activate() { maybeSyncProgramNameToSession(); }
+@@ -156,6 +421,34 @@
  void RimeState::keyEvent(KeyEvent &event) {
      changedOptions_.clear();
      auto *ic = event.inputContext();
@@ -800,7 +1020,7 @@ index 3f71019..e2eaabe 100644
      // For key-release, composeResult will always be empty string, which feed
      // into engine directly.
      std::string composeResult;
-@@ -220,14 +501,22 @@ void RimeState::keyEvent(KeyEvent &event) {
+@@ -220,14 +513,22 @@
          }
      }
  
@@ -823,7 +1043,7 @@ index 3f71019..e2eaabe 100644
      if (!event.isRelease() && !lastSchema.empty() &&
          lastSchema == currentSchema() && ic->inputPanel().empty() &&
          !changedOptions_.empty()) {
-@@ -250,12 +539,20 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
+@@ -250,12 +551,20 @@
      } else {
          api->select_candidate_on_current_page(session, idx);
      }
@@ -844,7 +1064,7 @@ index 3f71019..e2eaabe 100644
  }
  
  #ifndef FCITX_RIME_NO_DELETE_CANDIDATE
-@@ -437,7 +734,34 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
+@@ -437,7 +746,37 @@
      }
  }
  
@@ -865,6 +1085,9 @@ index 3f71019..e2eaabe 100644
 +    for (const auto &word : preds) {
 +        candidateList->append<NineKeyPredictionWord>(engine_, word);
 +    }
++    // Predictions can exceed the default ten numbered shortcuts. They are
++    // selected by touch, so provide an empty label for every prediction.
++    candidateList->setLabels(std::vector<std::string>(preds.size()));
 +    candidateList->setPageSize(static_cast<int>(preds.size()));
 +    candidateList->setCursorIncludeUnselected(true);
 +    ic->inputPanel().setCandidateList(std::move(candidateList));
@@ -884,7 +1107,7 @@ diff --git a/src/rimestate.h b/src/rimestate.h
 index 4c6b2f6..2d416d3 100644
 --- a/src/rimestate.h
 +++ b/src/rimestate.h
-@@ -26,7 +26,7 @@ class RimeEngine;
+@@ -26,7 +26,7 @@
  
  class RimeState : public InputContextProperty {
  public:
@@ -893,7 +1116,7 @@ index 4c6b2f6..2d416d3 100644
  
      virtual ~RimeState();
  
-@@ -40,6 +40,8 @@ public:
+@@ -40,6 +40,8 @@
      bool getStatus(const std::function<void(const RimeStatus &)> &);
      void updatePreedit(InputContext *ic, const RimeContext &context);
      void updateUI(InputContext *ic, bool keyRelease);
@@ -902,7 +1125,7 @@ index 4c6b2f6..2d416d3 100644
      void release();
      void commitInput(InputContext *ic);
      void commitComposing(InputContext *ic);
-@@ -59,11 +61,16 @@ public:
+@@ -59,11 +61,16 @@
  
  private:
      void maybeSyncProgramNameToSession();

@@ -11,7 +11,6 @@ import org.fcitx.fcitx5.android.data.pinyin.dict.LibIMEDictionary
 import org.fcitx.fcitx5.android.data.pinyin.dict.PinyinDictionary
 import org.fcitx.fcitx5.android.utils.appContext
 import org.fcitx.fcitx5.android.utils.errorArg
-import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -50,29 +49,50 @@ object PinyinDictManager {
         return builtin + user
     }
 
+    @Synchronized
     fun importFromFile(file: File): Result<LibIMEDictionary> = runCatching {
-        val raw =
-            PinyinDictionary.new(file) ?: errorArg(R.string.exception_dict_filename, file.path)
-        // convert to libime format in dictionaries dir
-        // preserve original file name
-        val new = raw.toLibIMEDictionary(
-            File(
-                pinyinDicDir,
-                file.nameWithoutExtension + ".${PinyinDictionary.Type.LibIME.ext}"
-            )
-        )
-        Timber.d("Converted $raw to $new")
-        new
+        val raw = PinyinDictionary.new(file) ?: errorArg(R.string.exception_dict_filename, file.path)
+        val name = file.nameWithoutExtension
+        require(name.isNotBlank() && name != "." && name != "..")
+        val dest = File(pinyinDicDir, "$name.dict")
+        require(listDictionaries().none { it.name.equals(name, true) } && !dest.exists()) {
+            appContext.getString(R.string.dict_already_exists)
+        }
+        // Conversion helpers clear their destination. Give them only a private staging path.
+        val work = File(appContext.cacheDir, "py-" + java.util.UUID.randomUUID())
+        check(work.mkdirs())
+        try {
+            val input = file.copyTo(File(work, "source." + raw.type.ext))
+            val compiled = requireNotNull(PinyinDictionary.new(input)).toLibIMEDictionary(File(work, "result.dict"))
+            check(compiled.file.length() > 0 && validCompiledDictionary(compiled.file.absolutePath)) {
+                appContext.getString(R.string.import_invalid_pinyin)
+            }
+            check(dest.createNewFile())
+            try {
+                compiled.file.inputStream().use { src -> dest.outputStream().use { src.copyTo(it) } }
+            } catch (failure: Exception) {
+                dest.delete()
+                throw failure
+            }
+            LibIMEDictionary(dest)
+        } finally {
+            work.listFiles()?.forEach { it.delete() }
+            work.delete()
+        }
     }
 
-    fun importFromInputStream(stream: InputStream, name: String): Result<LibIMEDictionary> {
-        val tempFile = File(appContext.cacheDir, name)
-        tempFile.outputStream().use {
-            stream.copyTo(it)
+    fun importFromInputStream(stream: InputStream, name: String): Result<LibIMEDictionary> = runCatching {
+        require(name == File(name).name && name != "." && name != ".." && !name.contains('\\'))
+        val dir = File(appContext.cacheDir, "py-in-" + java.util.UUID.randomUUID())
+        check(dir.mkdirs())
+        val input = File(dir, name)
+        try {
+            stream.use { src -> input.outputStream().use { src.copyTo(it) } }
+            importFromFile(input).getOrThrow()
+        } finally {
+            input.delete()
+            dir.delete()
         }
-        val new = importFromFile(tempFile)
-        tempFile.delete()
-        return new
     }
 
     fun sougouDictConv(src: String, dest: String) {
@@ -86,6 +106,9 @@ object PinyinDictManager {
             throw IOException(process.errorStream.bufferedReader().readText())
         }
     }
+
+    @JvmStatic
+    private external fun validCompiledDictionary(file: String): Boolean
 
     @JvmStatic
     external fun pinyinDictConv(src: String, dest: String, mode: Boolean)

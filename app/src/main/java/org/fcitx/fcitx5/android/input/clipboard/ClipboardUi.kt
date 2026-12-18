@@ -57,7 +57,21 @@ class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
         contentDescription = ctx.getString(R.string.delete_all)
     }
 
+    val countButton = android.widget.TextView(ctx).apply {
+        gravity = android.view.Gravity.CENTER
+        textSize = 11f
+        maxLines = 2
+        setTextColor(theme.altKeyTextColor)
+        contentDescription = ctx.getString(R.string.clip_count_button)
+    }
+
+    val searchButton = ToolButton(ctx, R.drawable.ic_clip_search, theme).apply {
+        contentDescription = ctx.getString(R.string.clip_search)
+    }
+
     val extension = horizontalLayout {
+        add(countButton, lParams(dp(94), dp(40)))
+        add(searchButton, lParams(dp(40), dp(40)))
         add(deleteAllButton, lParams(dp(40), dp(40)))
     }
 

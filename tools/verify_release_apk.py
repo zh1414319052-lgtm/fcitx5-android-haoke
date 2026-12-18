@@ -14,14 +14,14 @@ import zipfile
 parser = argparse.ArgumentParser(description='Verify actual formal product APK.')
 parser.add_argument('apk', type=Path)
 parser.add_argument('out', nargs='?', type=Path, default=None)
-parser.add_argument('--version', default='0.1.3-haoke.7')
-parser.add_argument('--version-code', type=int, default=11307)
+parser.add_argument('--version', default='0.1.3-haoke.9')
+parser.add_argument('--version-code', type=int, default=11309)
 args = parser.parse_args()
 
 apk = args.apk
-sdk = Path(r'C:\Users\Administrator\AppData\Local\Android\Sdk')
+sdk = Path(os.environ['ANDROID_HOME']) if os.environ.get('ANDROID_HOME') else Path(os.environ['LOCALAPPDATA']) / 'Android/Sdk'
 tools = sdk / 'build-tools/36.0.0'
-os.environ['JAVA_HOME'] = r'C:\Program Files\Android\Android Studio\jbr'
+assert os.environ.get('JAVA_HOME'), 'Set JAVA_HOME first.'
 os.environ['PATH'] = os.environ['JAVA_HOME'] + r'\bin;' + os.environ['PATH']
 expected = {'armeabi-v7a': (1, 40), 'arm64-v8a': (2, 183), 'x86': (1, 3), 'x86_64': (2, 62)}
 triples = dict(zip(expected, ['arm-linux-androideabi', 'aarch64-linux-android', 'i686-linux-android', 'x86_64-linux-android']))
@@ -86,6 +86,10 @@ with zipfile.ZipFile(apk) as z:
                   'bundled/handwriting/LICENSE-HanziLookup-GPL3.txt',
                   'bundled/handwriting/LICENSE-MMAH-APL.txt'):
         assert 'assets/' + asset in z.namelist(), asset
+    if args.version_code >= 11308:
+        phrases = z.read('assets/keyboard/phrases.tsv').decode('utf-8').splitlines()
+        assert 'ni hao\t你好' in phrases and 'zhang san\t张三' in phrases
+        result['offlinePhrases'] = len(phrases)
     native = {}
     for name in z.namelist():
         if name.startswith('lib/') and name.endswith('.so'):

@@ -62,7 +62,8 @@ open class HorizontalCandidateViewAdapter(
     fun updateCandidates(
         data: Array<CandidateWord>,
         total: Int,
-        inlineEnglishWords: List<String> = emptyList()
+        inlineEnglishWords: List<String> = emptyList(),
+        pinyinSupplement: Boolean = false
     ) {
         slots.clear()
         fcitxCandidateCount = data.size
@@ -80,12 +81,16 @@ open class HorizontalCandidateViewAdapter(
                 slots.add(DisplaySlot(CandidateWord("", word, "", false), -1, directEnglish = word))
             }
         } else {
-            // Keep top Chinese candidate first for natural space-bar commit, place T9 English right beside it.
-            slots.add(DisplaySlot(data[0], 0))
+            // Keep the space-bar choice and its original page index. A complete
+            // technical spelling is useful next to the first choice, while
+            // ambiguous T9 completions must not displace the first three candidates.
+            val keep = if (pinyinSupplement || filteredEnglish.first().any { it in '一'..'鿿' }) 1
+                else minOf(data.size, 3)
+            for (idx in 0 until keep) slots.add(DisplaySlot(data[idx], idx))
             filteredEnglish.forEach { word ->
                 slots.add(DisplaySlot(CandidateWord("", word, "", false), -1, directEnglish = word))
             }
-            for (idx in 1 until data.size) {
+            for (idx in keep until data.size) {
                 slots.add(DisplaySlot(data[idx], idx))
             }
         }

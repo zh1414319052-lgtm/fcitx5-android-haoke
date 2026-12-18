@@ -159,6 +159,8 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
                     }
                 }
             }).attachToRecyclerView(recyclerView)
+            searchButton.setOnClickListener { AppUtil.launchClipboardSearch(context) }
+            countButton.setOnClickListener { AppUtil.launchClipboardSettings(context) }
             enableUi.enableButton.setOnClickListener {
                 clipboardEnabledPref.setValue(true)
             }
@@ -264,6 +266,9 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
         // manually switch to initial ui
         ui.switchUiByState(initialState)
         adapter.addLoadStateListener {
+            ui.countButton.text = context.getString(
+                R.string.clip_compact, adapter.itemCount, prefs.clipboardHistoryLimit.getValue()
+            )
             val empty = it.append.endOfPaginationReached && adapter.itemCount < 1
             stateMachine.push(ClipboardDbUpdated, ClipboardDbEmpty to empty)
         }

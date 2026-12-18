@@ -90,9 +90,11 @@ class MainFragment : Fragment() {
             addView(SettingsUi.text(context, getText(R.string.ui_home_subtitle), 13f, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         group(
+            destination(R.string.keyboard_hub, R.drawable.ic_baseline_keyboard_24, SettingsRoute.QuickStart, R.string.keyboard_hub_summary),
+            destination(R.string.voice_hub, R.drawable.ic_baseline_keyboard_voice_24, SettingsRoute.VoiceGuide, R.string.voice_hub_summary),
             destination(R.string.input_methods, R.drawable.ic_baseline_language_24, SettingsRoute.InputMethodList, R.string.ui_home_im_summary),
             destination(R.string.language_extensions, R.drawable.ic_baseline_extension_24, SettingsRoute.Extensions, R.string.ui_home_extension_summary),
-            destination(R.string.rime_import_title, R.drawable.ic_baseline_library_books_24, SettingsRoute.RimeImport, R.string.rime_import_home_summary)
+            destination(R.string.import_center, R.drawable.ic_baseline_library_books_24, SettingsRoute.RimeImport, R.string.import_intro)
         )
         content.addView(SettingsUi.section(context, R.string.ui_appearance))
         content.addView(LinearLayout(context).apply {
@@ -102,6 +104,7 @@ class MainFragment : Fragment() {
         })
         group(
             destination(R.string.layout_editor_title, R.drawable.ic_baseline_edit_24, SettingsRoute.KeyboardLayoutEditor, R.string.layout_editor_home_summary),
+            destination(R.string.t9_double_title, R.drawable.ic_baseline_language_24, SettingsRoute.NineKeyDouble, R.string.t9_double_summary),
             destination(R.string.nine_key_english_title, R.drawable.ic_baseline_language_24, SettingsRoute.NineKeyEnglishWords, R.string.nine_key_english_home_summary),
             destination(R.string.candidates_window, R.drawable.ic_baseline_list_alt_24, SettingsRoute.CandidatesWindow, R.string.candidates_home_summary),
             destination(R.string.clipboard, R.drawable.ic_clipboard, SettingsRoute.Clipboard),

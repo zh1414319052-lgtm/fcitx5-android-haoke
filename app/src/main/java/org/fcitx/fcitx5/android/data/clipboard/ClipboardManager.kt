@@ -107,6 +107,11 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
 
     suspend fun get(id: Int) = clbDao.get(id)
 
+    suspend fun unpinnedCount() = clbDao.unpinnedCount()
+
+    suspend fun search(query: String, pinnedOnly: Boolean, offset: Int, count: Int) =
+        clbDao.search(query, pinnedOnly, count.coerceIn(1, 60), offset.coerceAtLeast(0))
+
     suspend fun haveUnpinned() = clbDao.haveUnpinned()
 
     fun allEntries() = clbDao.allEntries()
@@ -164,6 +169,7 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
     private var lastClipHash = 0
 
     override fun onPrimaryClipChanged() {
+        if (!enabledPref.getValue()) return
         val clip = clipboardManager.primaryClip ?: return
         /**
          * skip duplicate ClipData
@@ -188,6 +194,7 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
                 } ?: return@withLock
                 if (entry.text.isBlank()) return@withLock
                 try {
+                    if (!enabledPref.getValue()) return@withLock
                     clbDao.find(entry.text, entry.sensitive)?.let {
                         updateLastEntry(it.copy(timestamp = entry.timestamp))
                         clbDao.updateTime(it.id, entry.timestamp)

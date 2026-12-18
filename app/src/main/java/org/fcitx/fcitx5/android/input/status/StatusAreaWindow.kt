@@ -28,6 +28,8 @@ import org.fcitx.fcitx5.android.input.dependency.theme
 import org.fcitx.fcitx5.android.input.editorinfo.EditorInfoWindow
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.InputMethod
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.Keyboard
+import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.Legend
+import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.ReloadConfig
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.ThemeList
 import org.fcitx.fcitx5.android.input.wm.InputWindow
@@ -150,7 +152,12 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                                 Toast.makeText(service, R.string.done, Toast.LENGTH_SHORT).show()
                             }
                         }
-                        Keyboard -> AppUtil.launchMainToKeyboard(context)
+                        Legend -> {
+                        val pref = AppPrefs.getInstance().keyboard.showKeyAltSymbols
+                        windowManager.attachWindow(KeyboardWindow)
+                        pref.setValue(!pref.getValue())
+                    }
+                    Keyboard -> AppUtil.launchMainToKeyboard(context)
                         ThemeList -> AppUtil.launchMainToThemeList(context)
                     }
                 }
@@ -179,6 +186,12 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
     override fun onStatusAreaUpdate(actions: Array<Action>) {
         adapter.entries = arrayOf(
             *staticEntries,
+            StatusAreaEntry.Android(
+                context.getString(if (AppPrefs.getInstance().keyboard.showKeyAltSymbols.getValue())
+                    R.string.legend_hide else R.string.legend_show),
+                R.drawable.ic_baseline_text_format_24,
+                Legend
+            ),
             *Array(actions.size) { StatusAreaEntry.fromAction(actions[it]) }
         )
     }

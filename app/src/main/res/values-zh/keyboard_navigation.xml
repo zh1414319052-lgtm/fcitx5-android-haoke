@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_switch_title">切换键盘</string>
+    <string name="keyboard_switch_other">切换其他输入法</string>
+    <string name="keyboard_switch_manage">管理键盘</string>
+    <string name="keyboard_switch_english">英文</string>
+    <string name="keyboard_switch_pair">中英文切换（记住上次的中文键盘）</string>
+    <string name="keyboard_globe_hint">轻点地球键切换中英文，长按可选九宫格、全键、双拼或其他输入法。</string>
+    <string name="keyboard_globe_hold">长按地球键切换键盘或选择其他输入法。</string>
+    <string name="keyboard_hide_hint">轻点工具栏右端的收起键，或从收起键向下滑。</string>
+    <string name="keyboard_switch_failed">未能切换，请重试或在设置中选择输入法</string>
+    <string name="keyboard_bottom_auto">系统按钮区自动避让，开启后尽量减少下方留白。</string>
+    <string name="haoke_source_project">浩科版源码仓库</string>
+</resources>

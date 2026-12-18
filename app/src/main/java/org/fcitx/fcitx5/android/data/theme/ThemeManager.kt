@@ -14,6 +14,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
 import org.fcitx.fcitx5.android.data.theme.ThemeManager.activeTheme
 import org.fcitx.fcitx5.android.utils.WeakHashSet
@@ -171,7 +172,26 @@ object ThemeManager {
         }
     }
 
+    // Preserve either legacy opt-out. Enabling again restores the last non-hidden position.
+    @Keep
+    private val onLegendVisibility = ManagedPreference.OnChangeListener<Boolean> { _, enabled ->
+        if (enabled && prefs.punctuationPosition.getValue() == ThemePrefs.PunctuationPosition.None) {
+            prefs.punctuationPosition.setValue(ThemePrefs.PunctuationPosition.Bottom)
+        }
+    }
+
+    @Keep
+    private val onLegendPosition = ManagedPreference.OnChangeListener<ThemePrefs.PunctuationPosition> { _, pos ->
+        AppPrefs.getInstance().keyboard.showKeyAltSymbols.setValue(pos != ThemePrefs.PunctuationPosition.None)
+    }
+
     fun init(configuration: Configuration) {
+        val labels = AppPrefs.getInstance().keyboard.showKeyAltSymbols
+        if (prefs.punctuationPosition.getValue() == ThemePrefs.PunctuationPosition.None && labels.getValue()) {
+            labels.setValue(false)
+        }
+        labels.registerOnChangeListener(onLegendVisibility)
+        prefs.punctuationPosition.registerOnChangeListener(onLegendPosition)
         isDarkMode = configuration.isDarkMode()
         // fire all `OnThemeChangedListener`s on theme preferences change
         prefs.registerOnChangeListener(onThemePrefsChange)

@@ -26,6 +26,14 @@ interface ClipboardDao {
     @Query("SELECT COUNT(*) FROM ${ClipboardEntry.TABLE_NAME} WHERE deleted=0")
     suspend fun itemCount(): Int
 
+    @Query("SELECT COUNT(*) FROM ${ClipboardEntry.TABLE_NAME} WHERE deleted=0 AND pinned=0")
+    suspend fun unpinnedCount(): Int
+
+    // instr treats %, _, and quotes as ordinary user text. Return bounded previews only,
+    // materialising the complete value when the user opens a result.
+    @Query("SELECT id, pinned, substr(text, 1, 140) AS preview, length(text) AS size FROM ${ClipboardEntry.TABLE_NAME} WHERE deleted=0 AND sensitive=0 AND (:pinnedOnly=0 OR pinned=1) AND (:query='' OR instr(lower(text),lower(:query))>0) ORDER BY pinned DESC, timestamp DESC, id DESC LIMIT :count OFFSET :offset")
+    suspend fun search(query: String, pinnedOnly: Boolean, count: Int, offset: Int): List<HistoryMatch>
+
     @Query("SELECT * FROM ${ClipboardEntry.TABLE_NAME} WHERE id=:id AND deleted=0 LIMIT 1")
     suspend fun get(id: Int): ClipboardEntry?
 
@@ -61,3 +69,5 @@ interface ClipboardDao {
     @Query("DELETE FROM ${ClipboardEntry.TABLE_NAME} WHERE deleted=1")
     suspend fun realDelete()
 }
+
+data class HistoryMatch(val id: Int, val pinned: Boolean, val preview: String, val size: Int)

@@ -19,12 +19,12 @@ import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.FloatRange
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
@@ -35,20 +35,15 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Border
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Variant
 import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.styledFloat
-import org.fcitx.fcitx5.android.utils.unset
 import splitties.dimensions.dp
-import splitties.views.dsl.constraintlayout.centerHorizontally
-import splitties.views.dsl.constraintlayout.centerInParent
 import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.parentId
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.imageView
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.view
 import splitties.views.dsl.core.wrapContent
-import splitties.views.existingOrNewId
 import splitties.views.imageResource
 import splitties.views.padding
 import kotlin.math.min
@@ -61,8 +56,12 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
     val borderStroke: Boolean
     val rippled: Boolean
     val radius: Float
-    val hMargin: Int
-    val vMargin: Int
+    private val requestedX: Int
+    private val requestedY: Int
+    var hMargin: Int
+        private set
+    var vMargin: Int
+        private set
 
     init {
         val prefs = ThemeManager.prefs
@@ -75,8 +74,10 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
             if (landscape) prefs.keyHorizontalMarginLandscape else prefs.keyHorizontalMargin
         val vMarginPref =
             if (landscape) prefs.keyVerticalMarginLandscape else prefs.keyVerticalMargin
-        hMargin = if (def.margin) dp(hMarginPref.getValue()) else 0
-        vMargin = if (def.margin) dp(vMarginPref.getValue()) else 0
+        requestedX = if (def.margin) dp(hMarginPref.getValue()) else 0
+        requestedY = if (def.margin) dp(vMarginPref.getValue()) else 0
+        hMargin = requestedX
+        vMargin = requestedY
     }
 
     private val cachedLocation = intArrayOf(0, 0)
@@ -120,7 +121,11 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         if (def.viewId > 0) {
             id = def.viewId
         }
-        // key border
+        applyFace()
+        add(appearanceView, lParams(matchParent, matchParent))
+    }
+
+    private fun applyFace() {
         if ((bordered && def.border != Border.Off) || def.border == Border.On) {
             val bkgColor = when (def.variant) {
                 Variant.Normal, Variant.AltForeground -> theme.keyBackgroundColor
@@ -145,21 +150,20 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
                 setupPressHighlight()
             }
         }
-        add(appearanceView, lParams(matchParent, matchParent))
+        appearanceView.padding = 0
     }
 
     private val stylusHoverHighlight by AppPrefs.getInstance().keyboard.stylusHoverHighlight
     private var normalForeground: Drawable? = null
-    private val hoverForeground: Drawable by lazy {
-        borderedKeyBackgroundDrawable(
+    private var hoverMask: Drawable? = null
+    private val hoverForeground: Drawable get() = hoverMask ?: borderedKeyBackgroundDrawable(
             theme.accentKeyBackgroundColor.alpha(0.14f),
             theme.accentKeyBackgroundColor.alpha(0.65f),
             radius,
             dp(2),
             hMargin,
             vMargin
-        )
-    }
+        ).also { hoverMask = it }
 
     private fun setupPressHighlight(mask: Drawable? = null) {
         val fg = if (rippled) {
@@ -236,10 +240,34 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         appearanceView.alpha = if (enabled) 1f else styledFloat(android.R.attr.disabledAlpha)
     }
 
+    protected fun legendGroup(
+        main: View, hint: View? = null, extra: View? = null, above: Boolean = false,
+        icon: Boolean = false, useCorner: () -> Boolean = { false }
+    ): FrameLayout = keyLegends(
+        context, main, hint, extra, above, icon, useCorner, { hMargin }, { vMargin }
+    )
+
     fun updateBounds() {
         val (x, y) = cachedLocation.also { appearanceView.getLocationInWindow(it) }
         cachedBounds.set(x, y, x + appearanceView.width, y + appearanceView.height)
         boundsValid = true
+    }
+
+    // The hit target spans the unused row edges. Inset just the key face.
+    // Do this before FrameLayout measures its children, without scheduling
+    // another traversal from inside onLayout on every keyboard switch.
+    private fun insetFace(w: Int) {
+        val lp = appearanceView.layoutParams as FrameLayout.LayoutParams
+        lp.leftMargin = (w * layoutMarginLeft).roundToInt()
+        lp.rightMargin = (w * layoutMarginRight).roundToInt()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if ((layoutMarginLeft != 0f || layoutMarginRight != 0f) &&
+            MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY) {
+            insetFace(MeasureSpec.getSize(widthMeasureSpec))
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -247,22 +275,31 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         if (layoutMarginLeft != 0f || layoutMarginRight != 0f) {
             val w = right - left
             val h = bottom - top
-            val layoutWidth = (w * (1f - layoutMarginLeft - layoutMarginRight)).roundToInt()
-            appearanceView.updateLayoutParams<LayoutParams> {
-                leftMargin = (w * layoutMarginLeft).roundToInt()
-                rightMargin = (w * layoutMarginRight).roundToInt()
+            insetFace(w)
+            val lp = appearanceView.layoutParams as FrameLayout.LayoutParams
+            val faceWidth = (w - lp.leftMargin - lp.rightMargin).coerceAtLeast(0)
+            // Non-exact passes may have been measured before the row settled.
+            if (appearanceView.measuredWidth != faceWidth || appearanceView.measuredHeight != h) {
+                appearanceView.measure(
+                    MeasureSpec.makeMeasureSpec(faceWidth, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
+                )
             }
-            // sets `measuredWidth` and `measuredHeight` of `AppearanceView`
-            // https://developer.android.com/guide/topics/ui/how-android-draws#measure
-            appearanceView.measure(
-                MeasureSpec.makeMeasureSpec(layoutWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
-            )
         }
         super.onLayout(changed, left, top, right, bottom)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        // Respect stored gaps at regular heights. Reserve space for readable labels on
+        // reduced landscape, floating and split layouts without shrinking touch targets.
+        val x = minOf(requestedX, ((w - dp(21)) / 2).coerceAtLeast(minOf(w / 12, dp(1))))
+        val y = minOf(requestedY, ((h - dp(32)) / 2).coerceAtLeast(minOf(h / 12, dp(2))))
+        if (x != hMargin || y != vMargin) {
+            hMargin = x
+            vMargin = y
+            hoverMask = null
+            applyFace()
+        }
         if (bordered) return
         when (def.viewId) {
             R.id.button_space, R.id.button_space_right -> {
@@ -301,6 +338,12 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
     }
 }
 
+private fun AutoScaleTextView.centerLegend(role: AutoScaleTextView.Legend) {
+    gravity = android.view.Gravity.CENTER
+    setPadding(0, 0, 0, 0)
+    legend = role
+}
+
 @SuppressLint("ViewConstructor")
 open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) :
     KeyView(ctx, theme, def) {
@@ -325,9 +368,11 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
 
     init {
         appearanceView.apply {
-            add(mainText, lParams(wrapContent, wrapContent) {
-                centerInParent()
-            })
+            if (def !is KeyDef.Appearance.AltText && def !is KeyDef.Appearance.NineKey &&
+                def !is KeyDef.Appearance.ImageText) {
+                mainText.centerLegend(AutoScaleTextView.Legend.Symbol)
+                add(legendGroup(mainText), lParams(matchParent, matchParent))
+            }
         }
     }
 }
@@ -339,8 +384,7 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         includeFontPadding = false
         isClickable = false
         isFocusable = false
-        // TODO hardcoded alt text size
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.666667f)
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10f)
         setTypeface(typeface, Typeface.BOLD)
         text = def.altText
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
@@ -369,108 +413,30 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         visibility = View.GONE
     }
 
-    private val hasDualAlt: Boolean = def.bottomAltText.isNotEmpty()
+    private val showLabels get() = AppPrefs.getInstance().keyboard.showKeyAltSymbols.getValue()
+    private val position get() = ThemeManager.prefs.punctuationPosition.getValue()
+    private var inCorner = false
 
     init {
-        appearanceView.apply {
-            add(altText, lParams(wrapContent, wrapContent))
-            add(bottomAltText, lParams(wrapContent, wrapContent))
-        }
+        mainText.centerLegend(AutoScaleTextView.Legend.Letter)
+        altText.centerLegend(AutoScaleTextView.Legend.Symbol)
+        bottomAltText.centerLegend(AutoScaleTextView.Legend.Symbol)
+        appearanceView.addView(legendGroup(mainText, altText, bottomAltText, useCorner = { inCorner }),
+            ConstraintLayout.LayoutParams(-1, -1))
         applyLayout(resources.configuration.orientation)
     }
 
-    private fun applyTopRightAltTextPosition() {
-        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            topMargin = 0
-            bottomToTop = unset
-            // set
-            topToTop = parentId
-            bottomToBottom = parentId
-        }
-        altText.visibility = if (altText.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-        altText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            bottomToBottom = unset; bottomMargin = 0
-            // set
-            topToTop = parentId; topMargin = vMargin
-            leftToLeft = unset
-            rightToRight = parentId; rightMargin = hMargin + dp(4)
-        }
-        if (hasDualAlt) {
-            bottomAltText.visibility = View.VISIBLE
-            bottomAltText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                topToTop = unset; topMargin = 0
-                leftToLeft = parentId
-                rightToRight = parentId; rightMargin = 0
-                bottomToBottom = parentId; bottomMargin = vMargin + dp(1)
-            }
-        } else {
-            bottomAltText.visibility = View.GONE
-        }
-    }
-
-    private fun applyBottomAltTextPosition() {
-        if (hasDualAlt) {
-            applyTopRightAltTextPosition()
-            return
-        }
-        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            bottomToBottom = unset
-            // set
-            topToTop = parentId; topMargin = vMargin
-            bottomToTop = altText.existingOrNewId
-        }
-        altText.visibility = if (altText.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-        altText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            topToTop = unset; topMargin = 0
-            rightMargin = 0
-            // set
-            leftToLeft = parentId
-            rightToRight = parentId
-            bottomToBottom = parentId; bottomMargin = vMargin + dp(2)
-        }
-        bottomAltText.visibility = View.GONE
-    }
-
-    private fun applyNoAltTextPosition() {
-        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            topMargin = 0
-            bottomToTop = unset
-            // set
-            topToTop = parentId
-            bottomToBottom = parentId
-        }
-        altText.visibility = View.GONE
-        bottomAltText.visibility = View.GONE
-    }
-
-    private fun applyLayout(orientation: Int) {
-        if (!AppPrefs.getInstance().keyboard.showKeyAltSymbols.getValue()) {
-            applyNoAltTextPosition()
-            return
-        }
-        when (ThemeManager.prefs.punctuationPosition.getValue()) {
-            PunctuationPosition.Bottom -> when (orientation) {
-                Configuration.ORIENTATION_LANDSCAPE -> applyTopRightAltTextPosition()
-                else -> applyBottomAltTextPosition()
-            }
-            PunctuationPosition.TopRight -> applyTopRightAltTextPosition()
-            PunctuationPosition.None -> applyNoAltTextPosition()
-        }
+    internal fun applyLayout(orientation: Int = resources.configuration.orientation) {
+        val show = showLabels && position != PunctuationPosition.None
+        val dual = !bottomAltText.text.isNullOrEmpty()
+        inCorner = placeHintInCorner(dual, position, orientation)
+        altText.visibility = if (show && !altText.text.isNullOrEmpty()) View.VISIBLE else View.GONE
+        bottomAltText.visibility = if (show && dual) View.VISIBLE else View.GONE
+        (mainText.parent as View).requestLayout()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
-        if (!AppPrefs.getInstance().keyboard.showKeyAltSymbols.getValue()) {
-            applyNoAltTextPosition()
-            return
-        }
-        if (ThemeManager.prefs.punctuationPosition.getValue() == PunctuationPosition.TopRight) {
-            return
-        }
+        super.onConfigurationChanged(newConfig)
         applyLayout(newConfig.orientation)
     }
 }
@@ -482,9 +448,7 @@ class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
 
     init {
         appearanceView.apply {
-            add(img, lParams(wrapContent, wrapContent) {
-                centerInParent()
-            })
+            add(legendGroup(img), lParams(matchParent, matchParent))
         }
     }
 }
@@ -492,6 +456,7 @@ class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
 private fun ImageView.configure(theme: Theme, @DrawableRes src: Int, variant: Variant) = apply {
     isClickable = false
     isFocusable = false
+    scaleType = ImageView.ScaleType.CENTER_INSIDE
     imageTintList = ColorStateList.valueOf(
         when (variant) {
             Variant.Normal -> theme.keyTextColor
@@ -510,45 +475,10 @@ class ImageTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.ImageT
     }
 
     init {
-        appearanceView.apply {
-            add(img, lParams(dp(13), dp(13)))
-        }
-        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            centerHorizontally()
-            bottomToBottom = parentId
-            bottomMargin = vMargin + dp(4)
-            topToTop = unset
-        }
-        img.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            centerHorizontally()
-            topToTop = parentId
-        }
-        updateMargins(resources.configuration.orientation)
-    }
-
-    private fun updateMargins(orientation: Int) {
-        when (orientation) {
-            Configuration.ORIENTATION_LANDSCAPE -> {
-                mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    bottomMargin = vMargin + dp(2)
-                }
-                img.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    topMargin = vMargin + dp(4)
-                }
-            }
-            else -> {
-                mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    bottomMargin = vMargin + dp(4)
-                }
-                img.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    topMargin = vMargin + dp(8)
-                }
-            }
-        }
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        updateMargins(newConfig.orientation)
+        mainText.centerLegend(AutoScaleTextView.Legend.Symbol)
+        img.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        img.adjustViewBounds = true
+        appearanceView.addView(legendGroup(img, mainText, icon = true), ConstraintLayout.LayoutParams(-1, -1))
     }
 }
 
@@ -567,19 +497,13 @@ class NineKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.NineKey) :
     }
 
     init {
-        appearanceView.apply {
-            add(digitText, lParams(wrapContent, wrapContent) {
-                centerHorizontally()
-                topToTop = parentId
-                bottomToTop = mainText.existingOrNewId
-                verticalChainStyle = ConstraintLayout.LayoutParams.CHAIN_PACKED
-            })
-        }
-        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            topToTop = unset
-            topToBottom = digitText.existingOrNewId
-            bottomToBottom = parentId
-            topMargin = dp(2)
-        }
+        mainText.centerLegend(AutoScaleTextView.Legend.Symbol)
+        digitText.centerLegend(AutoScaleTextView.Legend.Symbol)
+        // Expose one accessible key despite the two visual text rows.
+        contentDescription = "${def.digitText} ${def.lettersText}"
+        digitText.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        mainText.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        appearanceView.addView(legendGroup(mainText, digitText, above = true),
+            ConstraintLayout.LayoutParams(-1, -1))
     }
 }

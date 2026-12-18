@@ -82,6 +82,11 @@ abstract class ClipboardAdapter(
                         onPin(entry.id)
                     }
                 }
+                if (!entry.sensitive) {
+                    menu.item(R.string.clip_view, R.drawable.ic_baseline_library_books_24, iconTint) {
+                        org.fcitx.fcitx5.android.utils.AppUtil.launchClipboardSearch(ctx, entry.id)
+                    }
+                }
                 menu.item(R.string.edit, R.drawable.ic_baseline_edit_24, iconTint) {
                     onEdit(entry.id)
                 }

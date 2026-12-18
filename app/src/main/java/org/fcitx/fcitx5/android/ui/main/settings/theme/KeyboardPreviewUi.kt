@@ -5,6 +5,7 @@
 
 package org.fcitx.fcitx5.android.ui.main.settings.theme
 
+import org.fcitx.fcitx5.android.input.keyboardBottom
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
@@ -168,17 +169,14 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme, val compact
         intrinsicHeight = barHeight + keyboardHeight
         // extra bottom padding
         if (!compact) intrinsicHeight += keyboardBottomPaddingPx
-        // windowInsets navbar padding
-        if (!compact && navbarBackground.getValue() == NavbarBackground.Full) {
-            ViewCompat.getRootWindowInsets(root)?.also {
-                // IME window has different navbar height when system navigation in "gesture navigation" mode
-                // thus the inset from Activity root window is unreliable
-                if (it.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom > 0 ||
-                    // in case navigation hint was hidden ...
-                    it.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom > 0
-                ) {
-                    intrinsicHeight += ctx.navbarFrameHeight()
-                }
+        if (!compact && !AppPrefs.getInstance().advanced.ignoreSystemWindowInsets.getValue() &&
+            (android.os.Build.VERSION.SDK_INT >= 35 || navbarBackground.getValue() == NavbarBackground.Full)
+        ) {
+            ViewCompat.getRootWindowInsets(root)?.let { insets ->
+                // Preview windows have no IME caption; estimate only while bars are visible.
+                val visible = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom > 0
+                val estimate = if (visible && !keyboardPrefs.keyboardFlushBottom.getValue()) ctx.navbarFrameHeight() else 0
+                intrinsicHeight += insets.keyboardBottom(keyboardPrefs.keyboardFlushBottom.getValue(), estimate)
             }
         }
         fakeInputView.updateLayoutParams<FrameLayout.LayoutParams> {

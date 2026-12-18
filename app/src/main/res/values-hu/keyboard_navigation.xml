@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_switch_title">Switch keyboard</string>
+    <string name="keyboard_switch_other">Switch input method</string>
+    <string name="keyboard_switch_manage">Manage keyboards</string>
+    <string name="keyboard_switch_english">English</string>
+    <string name="keyboard_switch_pair">Chinese / English (remember the last Chinese layout)</string>
+    <string name="keyboard_globe_hint">Tap the globe for Chinese or English. Hold it to choose a layout or another input method.</string>
+    <string name="keyboard_globe_hold">Hold the globe to choose a layout or another input method.</string>
+    <string name="keyboard_hide_hint">Tap the hide button at the right of the toolbar or swipe down from it.</string>
+    <string name="keyboard_switch_failed">Could not switch. Try again or select a keyboard in Settings.</string>
+    <string name="keyboard_bottom_auto">Keep system buttons clear and reduce extra space below the keyboard.</string>
+    <string name="haoke_source_project">Haoke source repository</string>
+</resources>

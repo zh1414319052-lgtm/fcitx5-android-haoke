@@ -26,6 +26,17 @@ class UiLanguageTest {
         }
     }
 
+    @Test fun legendPreferenceFollowsPrimaryLanguageEvenWithSecondaryChinese() {
+        for (tag in listOf("zh-HK,en", "zh-TW,en", "zh-CN", "en-US,zh", "ja-JP,zh-TW", "fr,zh")) {
+            val config = Configuration(context.resources.configuration).apply {
+                setLocales(LocaleList.forLanguageTags(tag))
+            }
+            val expected = if (tag.startsWith("zh")) "显示字母下方的数字和符号"
+                else "Show numbers and symbols under letters"
+            assertEquals(expected, context.createConfigurationContext(config).getString(R.string.legend_switch))
+        }
+    }
+
     @Test fun isolatedLanguageChangesAndRecreatedContexts() {
         listOf("zh-Hant", "en-GB", "ja-JP", "zh-CN", "en-US").forEach { tag ->
             val config = Configuration(context.resources.configuration).apply {

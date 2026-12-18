@@ -33,6 +33,9 @@ object AppUtil {
         }
     }
 
+    fun launchVoiceGuide(context: Context) =
+        launchMainToDest(context, SettingsRoute.VoiceGuide)
+
     fun launchMainToKeyboard(context: Context) =
         launchMainToDest(context, SettingsRoute.VirtualKeyboard)
 
@@ -47,6 +50,15 @@ object AppUtil {
 
     fun launchMainToInputMethodConfig(context: Context, uniqueName: String, displayName: String) =
         launchMainToDest(context, SettingsRoute.InputMethodConfig(displayName, uniqueName))
+
+    fun launchClipboardSettings(context: Context) = launchMainToDest(context, SettingsRoute.Clipboard)
+
+    fun launchClipboardSearch(context: Context, entryId: Int = -1) {
+        context.startActivity<org.fcitx.fcitx5.android.ui.main.ClipboardSearchActivity> {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+            putExtra("entry_id", entryId)
+        }
+    }
 
     fun launchClipboardEdit(context: Context, id: Int, lastEntry: Boolean = false) {
         context.startActivity<ClipboardEditActivity> {

@@ -5,6 +5,16 @@
 
 package org.fcitx.fcitx5.android.input
 
+import android.view.LayoutInflater
+import android.content.Context
+import android.widget.Toast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
+import org.fcitx.fcitx5.android.input.keyboard.GlobePolicy
+import org.fcitx.fcitx5.android.input.keyboard.selectKeyboard
+import org.fcitx.fcitx5.android.input.keyboard.prepareNineKey
+import org.fcitx.fcitx5.android.input.dialog.InputMethodPickerDialog
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.pm.ActivityInfo
@@ -88,6 +98,14 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         super.attachBaseContext(org.fcitx.fcitx5.android.utils.UiLanguage.wrap(base))
     }
 
+    // createConfigurationContext keeps our locale but its inflater belongs to a plain
+    // ContextImpl. Android's IME back button sends keys only to an InputMethodService.
+    // Preserve this service as the view context without changing other services or locales.
+    private val serviceInflater by lazy { LayoutInflater.from(baseContext).cloneInContext(this) }
+
+    override fun getSystemService(name: String): Any? =
+        if (name == Context.LAYOUT_INFLATER_SERVICE) serviceInflater else super.getSystemService(name)
+
     private lateinit var fcitx: FcitxConnection
 
     private var jobs = Channel<Job>(capacity = Channel.UNLIMITED)
@@ -154,17 +172,18 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private var lastAutoLayoutBucket: AutoLayoutPolicy.ScreenBucket? = null
 
     private val recreateInputViewPrefs: Array<ManagedPreference<*>> = arrayOf(
+        prefs.keyboard.fixedSwitch,
         prefs.keyboard.expandKeypressArea,
         prefs.keyboard.horizontalCandidateScrollable,
         prefs.keyboard.candidateBarFontSize,
         prefs.keyboard.candidateItemWidth,
         prefs.keyboard.keyboardFlushBottom,
-        prefs.keyboard.showKeyAltSymbols,
         prefs.advanced.disableAnimation,
         prefs.advanced.ignoreSystemWindowInsets,
     )
 
     private fun replaceInputView(theme: Theme): InputView {
+        endKeyboardAction()
         val newInputView = InputView(this, fcitx, theme)
         setInputView(newInputView)
         inputDeviceMgr.setInputView(newInputView)
@@ -384,7 +403,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 if (reason != FcitxEvent.SwitchInputMethodEvent.Reason.CapabilityChanged &&
                     reason != FcitxEvent.SwitchInputMethodEvent.Reason.Other
                 ) {
-                    if (inputDeviceMgr.evaluateOnInputMethodSwitch()) {
+                    if (reason != FcitxEvent.SwitchInputMethodEvent.Reason.GroupChange && canRememberKeyboard()) {
+                    postFcitxJob { prefs.internal.rememberSwitch(currentIme().uniqueName) }
+                }
+                if (inputDeviceMgr.evaluateOnInputMethodSwitch()) {
                         // show inputView for [CandidatesView] when input method switched by user
                         forceShowSelf()
                     }
@@ -683,6 +705,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        inputView?.refreshSystemBars()
         try {
             highlightColor = styledColor(android.R.attr.colorAccent).alpha(0.4f)
         } catch (_: Exception) {
@@ -723,6 +746,14 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onComputeInsets(outInsets: Insets) {
         if (inputDeviceMgr.isVirtualKeyboard) {
+            val floating = inputView?.floatingBounds
+            if (floating != null && !floating.isEmpty) {
+                outInsets.contentTopInsets = decorView.height
+                outInsets.visibleTopInsets = decorView.height
+                outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+                outInsets.touchableRegion.set(floating)
+                return
+            }
             inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
             outInsets.apply {
                 contentTopInsets = inputViewLocation[1]
@@ -766,7 +797,136 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         return false
     }
 
+    private var keyboardAction: Job? = null
+    @Volatile private var editorSession = 0L
+
+    private fun endKeyboardAction() {
+        editorSession++
+        imeBack.reset()
+        keyboardAction?.cancel()
+        keyboardAction = null
+    }
+
+    private fun failedSwitch(message: Int = R.string.keyboard_switch_failed) {
+        lifecycleScope.launch {
+            if (showingKeyboard()) Toast.makeText(this@FcitxInputMethodService, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    internal fun openSystemPicker() {
+        try {
+            inputMethodManager.showInputMethodPicker()
+        } catch (_: RuntimeException) {
+            failedSwitch()
+        }
+    }
+
+    internal fun showKeyboardPicker(context: Context) {
+        if (!showingKeyboard()) return
+        keyboardAction?.cancel()
+        val session = editorSession
+        keyboardAction = lifecycleScope.launch {
+            try {
+                val dialog = fcitx.runOnReady {
+                    InputMethodPickerDialog.build(this, this@FcitxInputMethodService, context)
+                }
+                if (session == editorSession && showingKeyboard()) showDialog(dialog)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (session == editorSession && showingKeyboard()) failedSwitch()
+            }
+        }
+    }
+
+    internal fun pickKeyboard(method: String, enabled: Boolean) {
+        if (!showingKeyboard()) return
+        val session = editorSession
+        val remember = canRememberKeyboard()
+        keyboardAction?.cancel()
+        keyboardAction = lifecycleScope.launch {
+            try {
+                // Preparing Rime must not monopolise the ordered key-event queue.
+                if (!enabled && method == GlobePolicy.NINE) {
+                    val notice = launch {
+                        kotlinx.coroutines.delay(450)
+                        failedSwitch(R.string.quick_loading)
+                    }
+                    val ready = try { fcitx.prepareNineKey() } finally { notice.cancel() }
+                    if (!ready) {
+                        if (session == editorSession) failedSwitch(R.string.quick_loading_failed)
+                        return@launch
+                    }
+                }
+                coroutineContext.ensureActive()
+                if (session != editorSession || !showingKeyboard()) return@launch
+                postFcitxJob {
+                    if (session != editorSession) return@postFcitxJob
+                    try {
+                        if (!selectKeyboard(method, remember)) failedSwitch(R.string.quick_unavailable)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        if (session == editorSession) failedSwitch()
+                    }
+                }.join()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (session == editorSession) failedSwitch()
+            }
+        }
+    }
+
+    internal fun toggleKeyboardLanguage(context: Context) {
+        val session = editorSession
+        val remember = canRememberKeyboard()
+        keyboardAction?.cancel()
+        postFcitxJob {
+            try {
+                if (session != editorSession) return@postFcitxJob
+                val active = currentIme().uniqueName
+                val enabled = enabledIme().map { it.uniqueName }
+                if (session != editorSession) return@postFcitxJob
+                val target = GlobePolicy.other(active, enabled, prefs.internal.lastGlobeKeyboard.getValue())
+                if (target == null) {
+                    this@FcitxInputMethodService.lifecycleScope.launch {
+                        if (session == editorSession) showKeyboardPicker(context)
+                    }
+                    return@postFcitxJob
+                }
+                if (remember) prefs.internal.rememberGlobe(active)
+                activateIme(target)
+                if (remember && session == editorSession) prefs.internal.rememberSwitch(target)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (session == editorSession) failedSwitch()
+            }
+        }
+    }
+
+    private val imeBack = ImeBackPress()
+
+    private fun showingKeyboard() = inputDeviceMgr.isVirtualKeyboard &&
+        inputView?.isShown == true && window.window?.decorView?.isShown == true
+
+    /** A toolbar button and the system IME back key have the same dismissal semantics. */
+    internal fun hideKeyboard() {
+        imeBack.reset()
+        requestHideSelf(0)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            // The navigation bar can call us directly without KeyEvent.dispatch.
+            // Do not forward this event to Fcitx or send it to the editor.
+            if (imeBack.down(showingKeyboard(), event.repeatCount != 0)) {
+                if (event.repeatCount == 0) event.startTracking()
+                return true
+            }
+            return super.onKeyDown(keyCode, event)
+        }
         // request to show floating CandidatesView when pressing physical keyboard
         if (inputDeviceMgr.evaluateOnKeyDown(event, this)) {
             postFcitxJob {
@@ -778,6 +938,14 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            val tracked = imeBack.tracking
+            if (imeBack.up(event.isCanceled, showingKeyboard())) {
+                if (showingDialog?.isShowing == true) showingDialog?.dismiss() else hideKeyboard()
+            }
+            if (tracked) return true
+            return super.onKeyUp(keyCode, event)
+        }
         return forwardKeyEvent(event) || super.onKeyUp(keyCode, event)
     }
 
@@ -796,6 +964,13 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     private var firstBindInput = true
+    private var firstTextEditor = true
+    private var boundSubtype: String? = null
+
+    private fun canRememberKeyboard() = listOf(
+        CapabilityFlag.Password, CapabilityFlag.Email, CapabilityFlag.Url,
+        CapabilityFlag.Number, CapabilityFlag.Dialable, CapabilityFlag.Digit
+    ).none { capabilityFlags.has(it) }
 
     override fun onBindInput() {
         val uid = currentInputBinding.uid
@@ -815,6 +990,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val subtype = inputMethodManager.currentInputMethodSubtype ?: return
                 val im = SubtypeManager.inputMethodOf(subtype)
+                boundSubtype = im
                 postFcitxJob {
                     activateIme(im)
                 }
@@ -842,13 +1018,17 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 skipNextSubtypeChange = null
                 return
             }
+            boundSubtype = im
+            val remember = !firstTextEditor && canRememberKeyboard()
             postFcitxJob {
                 activateIme(im)
+                if (remember) prefs.internal.rememberSwitch(im)
             }
         }
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        endKeyboardAction()
         // update selection as soon as possible
         // sometimes when restarting input, onUpdateSelection happens before onStartInput, and
         // initialSel{Start,End} is outdated. but it's the client app's responsibility to send
@@ -882,10 +1062,24 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         Timber.d("onStartInputView: restarting=$restarting")
-        evaluateAutoLayout(resources.configuration)
+        val trial = org.fcitx.fcitx5.android.input.keyboard.TrialKeyboard.takeMethod(info)
+        // Re-selecting the entire service (including a cold restart) can select
+        // its first enabled subtype, which need not be English. Restore once.
+        // A non-default explicit subtype and per-app state still take precedence.
+        val initial = firstTextEditor && canRememberKeyboard() && !info.isTypeNull()
+        if (initial) firstTextEditor = false
+        val stored = if (initial) prefs.internal.selectedKeyboard.getValue().ifBlank { null } else null
+        val subtype = boundSubtype
         postFcitxJob {
             focus(true)
+            if (trial != null || stored != null) {
+                val enabled = enabledIme().map { it.uniqueName }
+                val target = trial ?: subtype?.takeIf { it != enabled.firstOrNull() && it in enabled } ?: stored
+                if (target != null && target in enabled) activateIme(target)
+                if (stored != null && stored !in enabled) prefs.internal.selectedKeyboard.setValue("")
+            }
         }
+        evaluateAutoLayout(resources.configuration, force = trial != null || stored != null)
         if (inputDeviceMgr.evaluateOnStartInputView(info, this)) {
             // because onStartInputView will always be called after onStartInput,
             // editorInfo and capFlags should be up-to-date
@@ -1175,7 +1369,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
+        endKeyboardAction()
         decorLocationUpdated = false
+        inputView?.finishEditor()
         inputDeviceMgr.onFinishInputView()
         currentInputConnection?.apply {
             finishComposingText()
@@ -1190,6 +1386,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        endKeyboardAction()
         Timber.d("onFinishInput")
         postFcitxJob {
             focus(false)
@@ -1210,6 +1407,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onDestroy() {
+        endKeyboardAction()
         recreateInputViewPrefs.forEach {
             it.unregisterOnChangeListener(recreateInputViewListener)
         }
@@ -1237,7 +1435,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             it.setDimAmount(styledFloat(android.R.attr.backgroundDimAmount))
         }
         dialog.setOnDismissListener {
-            showingDialog = null
+            if (showingDialog === dialog) showingDialog = null
         }
         dialog.show()
         showingDialog = dialog

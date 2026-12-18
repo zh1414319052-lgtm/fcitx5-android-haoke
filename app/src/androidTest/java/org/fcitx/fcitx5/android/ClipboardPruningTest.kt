@@ -71,6 +71,35 @@ class ClipboardPruningTest {
         assertEquals(1, dao.itemCount())
     }
 
+    @Test fun searchExcludesSensitiveRowsAndKeepsLongTextIntact() = runBlocking {
+        val body = "第1行🙂 100%_OK\n".repeat(400) + "尾部校验"
+        val pinned = add(body, 2, true)
+        add("ordinary100", 3)
+        dao.insert(ClipboardEntry(text = "secret100%_OK", sensitive = true, pinned = true))
+        assertEquals(listOf(pinned), dao.search("100%_ok", false, 20, 0).map { it.id })
+        assertEquals(1, dao.search("", true, 20, 0).size)
+        assertEquals(2, dao.search("", false, 20, 0).size)
+        assertEquals(0, dao.search("secret", false, 20, 0).size)
+        assertEquals(body, dao.get(pinned)?.text)
+        assertEquals(body.codePointCount(0, body.length), dao.search("尾部校验", true, 20, 0).single().size)
+        assertEquals(1, dao.unpinnedCount())
+        dao.markAsDeleted(pinned)
+        assertTrue(dao.search("尾部", true, 20, 0).isEmpty())
+    }
+
+    @Test fun tenRegularPlusTwoPinnedAndZeroLimit() = runBlocking {
+        add("pin1", 10, true)
+        add("pin2", 11, true)
+        repeat(11) { add("item$it", 20L + it) }
+        dao.pruneUnpinned(10)
+        assertEquals(12, dao.itemCount())
+        assertEquals(10, dao.unpinnedCount())
+        assertEquals(null, dao.find("item0"))
+        dao.pruneUnpinned(0)
+        assertEquals(2, dao.itemCount())
+        assertEquals(0, dao.unpinnedCount())
+    }
+
     @Test fun noOverflowAndEmptyHistoryAreSafe() = runBlocking {
         dao.pruneUnpinned(3)
         val id = add("keep", 1)

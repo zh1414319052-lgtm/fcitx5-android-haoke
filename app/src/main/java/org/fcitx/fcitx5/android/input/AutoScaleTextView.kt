@@ -44,6 +44,21 @@ class AutoScaleTextView @JvmOverloads constructor(
 
     var scaleMode = Mode.None
 
+    enum class Legend { Line, Letter, Symbol }
+
+    /** Optical centering only for keyboard letters and hints. Never changes other UI labels. */
+    var legend = Legend.Line
+        set(value) {
+            if (field == value) return
+            field = value
+            needsMeasureText = true
+            needsCalculateTransform = true
+            requestLayout()
+            invalidate()
+        }
+    private val legendBounds = Rect()
+
+    private var fixedBox = false
     private var needsMeasureText = true
     private val fontMetrics = Paint.FontMetrics()
     private val textBounds = Rect()
@@ -64,7 +79,9 @@ class AutoScaleTextView @JvmOverloads constructor(
             needsMeasureText = true
             needsCalculateTransform = true
             super.setText(charSequence, bufferType)
-            requestLayout()
+            // A key legend in an exact-size slot is redrawn using the current box in
+            // onDraw. Changing its text alone cannot change its measured dimensions.
+            if (!fixedBox || legend == Legend.Line) requestLayout()
             invalidate()
         }
     }
@@ -90,6 +107,7 @@ class AutoScaleTextView @JvmOverloads constructor(
         val widthSize = MeasureSpec.getSize(widthMeasureSpec)
         val heightMode = MeasureSpec.getMode(heightMeasureSpec)
         val heightSize = MeasureSpec.getSize(heightMeasureSpec)
+        fixedBox = widthMode == MeasureSpec.EXACTLY && heightMode == MeasureSpec.EXACTLY
         val width = measureTextBounds().width() + paddingLeft + paddingRight
         val height = ceil(lineBottom - lineTop + paddingTop + paddingBottom).toInt()
         val maxHeight = if (maxHeight >= 0) maxHeight else Int.MAX_VALUE
@@ -111,7 +129,7 @@ class AutoScaleTextView @JvmOverloads constructor(
             val paint = paint
             paint.getFontMetrics(fontMetrics)
             val codePointCount = Character.codePointCount(text, 0, text.length)
-            if (codePointCount == 1) {
+            if (codePointCount == 1 || legend != Legend.Line) {
                 // use actual text bounds when there is only one "character",
                 // e.g. full-width punctuation
                 paint.getTextBounds(text.toString(), 0, text.length, textBounds)
@@ -122,6 +140,14 @@ class AutoScaleTextView @JvmOverloads constructor(
                     /* right = */ ceil(paint.measureText(text.toString())).toInt(),
                     /* bottom = */ ceil(lineBottom).toInt()
                 )
+            }
+            if (legend == Legend.Letter) {
+                // Use the same baseline for capitals, x-height letters, ascenders and descenders.
+                paint.getTextBounds("Hfgjpqy", 0, 7, legendBounds)
+                legendBounds.union(textBounds)
+            } else if (legend == Legend.Symbol) {
+                // An asterisk, a minus and an underscore should share an optical row center.
+                legendBounds.set(textBounds)
             }
             needsMeasureText = false
         }
@@ -141,9 +167,15 @@ class AutoScaleTextView @JvmOverloads constructor(
         measureTextBounds()
         val textLeft: Float = textBounds.left.toFloat()
         val textWidth: Float = textBounds.width().toFloat()
-        val textTop: Float = lineTop
-        val textHeight: Float = lineBottom - lineTop
-        if (textWidth > contentWidth) {
+        val fitted = legend != Legend.Line && !legendBounds.isEmpty
+        val textTop = if (fitted) legendBounds.top.toFloat() else lineTop
+        val textHeight = if (fitted) legendBounds.height().toFloat() else lineBottom - lineTop
+        if (fitted) {
+            val scale = minOf(1f, contentWidth.coerceAtLeast(0) / textWidth.coerceAtLeast(1f),
+                contentHeight.coerceAtLeast(0) / textHeight.coerceAtLeast(1f))
+            textScaleX = scale
+            textScaleY = scale
+        } else if (textWidth > contentWidth) {
             when (scaleMode) {
                 Mode.None -> {
                     textScaleX = 1.0f

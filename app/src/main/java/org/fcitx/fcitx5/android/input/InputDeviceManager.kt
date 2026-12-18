@@ -76,6 +76,12 @@ class InputDeviceManager(private val onChange: (Boolean) -> Unit) {
     fun evaluateOnStartInputView(info: EditorInfo, service: FcitxInputMethodService): Boolean {
         startedInputView = true
         isNullInputType = info.isTypeNull()
+        // Explicit in-app keyboard trials must show the touch layout even if
+        // the previous input was a hardware key in the system file picker.
+        if (org.fcitx.fcitx5.android.input.keyboard.TrialKeyboard.owns(info)) {
+            isVirtualKeyboard = true
+            return true
+        }
         isVirtualKeyboard = when (candidatesViewMode) {
             FloatingCandidatesMode.SystemDefault -> service.superEvaluateInputViewShown()
             FloatingCandidatesMode.InputDevice -> isVirtualKeyboard
